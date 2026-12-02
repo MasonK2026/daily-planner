@@ -2800,25 +2800,35 @@
     reader.onload = (e) => {
       try {
         const parsed = JSON.parse(String(e.target.result));
-        if (!parsed || !Array.isArray(parsed.lists) || parsed.lists.length === 0) {
-          showToast('Invalid backup file format.', false);
+        if (!Array.isArray(parsed?.lists) || !parsed.lists.length ||
+            !parsed.lists.every(list => list && Array.isArray(list.rows) &&
+              list.rows.every(row => row && typeof row === 'object' && !Array.isArray(row) &&
+                (row.text == null || typeof row.text === 'string')))) {
+          showToast('Choose a planner JSON backup created with Export. Current lists were kept.', false);
           return;
         }
+        parsed.lists.forEach(normalizeListSchema);
+        const savedList = parsed.lists.find(list => list.id === parsed.activeListId);
+        const populated = parsed.lists.find(list => list.rows.some(isRowOccupied));
+        const selected = savedList?.rows.some(isRowOccupied) ? savedList : populated || savedList || parsed.lists[0];
+        const count = parsed.lists.reduce((sum, list) => sum + list.rows.filter(isRowOccupied).length, 0);
         pushUndoSnapshot('Import JSON backup');
         state = {
-          activeListId: parsed.activeListId || parsed.lists[0].id,
+          activeListId: selected.id,
           topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
           lists: parsed.lists,
           history: Array.isArray(parsed.history) ? parsed.history : []
         };
-        state.lists.forEach((l) => normalizeListSchema(l));
+        activeFilter = 'all';
+        document.getElementById('filterSelect').value = 'all';
         saveState();
         renderAll();
-        showToast(`Imported ${state.lists.length} list(s) successfully`, true);
+        showToast(`Imported ${count} task(s) across ${state.lists.length} list(s)`, true);
       } catch (err) {
         showToast('Failed to parse JSON backup file.', false);
       }
     };
+    reader.onerror = () => showToast('Could not read this file. Try a copy saved on your device.', false);
     reader.readAsText(file);
   }
 
