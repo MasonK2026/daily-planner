@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="./todo-list-svgrepo-com.ico">
+  <meta name="theme-color" content="#111827">
+  <title>TO DO LIST — Interactive Weekly Planner</title>
+  <!-- Google Fonts for faithful condensed typography matching To Do List.png -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Floating Button to Restore Collapsed Top Menu (Only visible when top menu is collapsed) -->
+  <button
+    type="button"
+    id="expandTopMenuBtn"
+    class="floating-expand-menu-btn no-print"
+    title="Show top menu, stats & list controls (Alt+T)"
+    aria-label="Expand top menu"
+  >
+    ▼ Show Menu
+  </button>
+
+  <!-- Top Application Control Bar (Collapsible & Hidden when printing) -->
+  <header class="app-toolbar no-print" id="appToolbar" role="banner">
+    <div class="toolbar-top">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <path d="M9 16l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="app-title">Weekly Running To-Do</h1>
+          <span class="save-indicator" id="saveIndicator" title="All changes automatically saved to browser storage">
+            <span class="save-dot"></span> Saved
+          </span>
+        </div>
+      </div>
+
+      <button id="mobileTools" type="button" class="btn mobile-tools" aria-expanded="false">Planner tools</button>
+      <!-- Undo / Redo & Primary Actions -->
+      <div class="toolbar-actions">
+        <div class="action-group" role="group" aria-label="Undo and Redo">
+          <button type="button" id="undoBtn" class="btn btn-icon-text" disabled title="Undo last action (Ctrl+Z)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+            <span>Undo</span>
+          </button>
+          <button type="button" id="redoBtn" class="btn btn-icon-text" disabled title="Redo action (Ctrl+Y / Ctrl+Shift+Z)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+            <span>Redo</span>
+          </button>
+        </div>
+
+        <!-- Day Cell Stamp Tool Selector -->
+        <div class="action-group stamp-selector-group" role="group" aria-label="Day cell click mode">
+          <span class="toolbar-label">Day Click:</span>
+          <button type="button" class="btn btn-stamp active" data-stamp="cycle" title="Cycle symbols on click (• → X → > → — → Blank)">Cycle</button>
+          <button type="button" class="btn btn-stamp" data-stamp="•" title="Stamp '•' TO ACTION">•</button>
+          <button type="button" class="btn btn-stamp" data-stamp="X" title="Stamp 'X' COMPLETED">X</button>
+          <button type="button" class="btn btn-stamp" data-stamp=">" title="Stamp '>' MOVE TO NEXT DAY / WEEK">&gt;</button>
+          <button type="button" class="btn btn-stamp" data-stamp="—" title="Stamp '—' NO NEED TO ACTION ANYMORE">—</button>
+          <button type="button" class="btn btn-stamp" data-stamp="" title="Clear day cell">⌫</button>
+        </div>
+
+        <!-- Filter & Highlight Filter Bar -->
+        <div class="action-group filter-group" role="group" aria-label="Filter tasks">
+          <select id="filterSelect" class="toolbar-select" aria-label="Filter visible rows">
+            <option value="all">Show: All Rows</option>
+            <option value="active">Active Tasks Only</option>
+            <option value="completed">Completed (Blacked Out)</option>
+            <option value="habit">Habits (↻ Daily)</option>
+            <option value="pinned">Pinned Tasks (📌)</option>
+            <option value="deferred">Deferred (&gt; Date)</option>
+            <option value="notes">Has Notes (📝)</option>
+            <option value="green">Highlight: Green</option>
+            <option value="yellow">Highlight: Yellow</option>
+            <option value="orange">Highlight: Orange</option>
+          </select>
+        </div>
+
+        <!-- History Log, Print, Reset, Shortcuts, Collapse Top Menu -->
+        <div class="action-group">
+          <button type="button" id="historyToggleBtn" class="btn btn-secondary" title="Open Task History Log & Restore Completed Tasks (Alt+H)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>History Log</span>
+            <span id="historyCountBadge" class="badge">0</span>
+          </button>
+
+          <button type="button" id="printListBtn" class="btn btn-secondary" title="Print Current To-Do List on a Single Page (Ctrl+P)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>Print</span>
+          </button>
+
+          <button type="button" id="resetListBtn" class="btn btn-danger-outline" title="Reset current To-Do List (keeps pinned tasks by default)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>Reset List</span>
+          </button>
+
+          <button type="button" id="shortcutsBtn" class="btn btn-icon" title="Keyboard Shortcuts & Help (?)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/><path d="M7 16h10"/></svg>
+          </button>
+
+          <button type="button" id="collapseTopMenuBtn" class="btn btn-secondary" title="Collapse entire top menu (including stats and hints) to view only the To-Do List (Alt+T)">
+            <span>▲ Hide Menu</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multiple To-Do Lists Tab Bar & Week Range Helpers -->
+    <div class="lists-tab-bar" role="navigation" aria-label="To-Do Lists">
+      <div class="lists-tabs-scroll" id="listsTabContainer" role="tablist">
+        <!-- Dynamically populated list tabs -->
+      </div>
+      <div class="lists-tab-controls">
+        <button type="button" id="newListBtn" class="btn btn-sm btn-primary" title="Create a new labeled To-Do List (Alt+N)">
+          + New List
+        </button>
+        <button type="button" id="renameListBtn" class="btn btn-sm btn-ghost" title="Rename current list (replaces the big heading on the sheet)">
+          Rename
+        </button>
+        <button type="button" id="duplicateListBtn" class="btn btn-sm btn-ghost" title="Duplicate current list">
+          Duplicate
+        </button>
+        <button type="button" id="deleteListBtn" class="btn btn-sm btn-ghost-danger" title="Delete current list">
+          Delete List
+        </button>
+        <span class="divider-vertical"></span>
+        <button type="button" id="setSevenDaysTodayBtn" class="btn btn-sm btn-ghost" title="Set 7-day range starting from Today and update the day letters (M-S) accordingly">
+          📅 7 Days From Today
+        </button>
+        <button type="button" id="setThisWeekBtn" class="btn btn-sm btn-ghost" title="Auto-fill WEEK header and M-S dates for current Mon–Sun week">
+          📅 Mon–Sun
+        </button>
+        <input type="date" id="weekStartPicker" class="sr-only-date" aria-label="Pick start date for 7-day range" />
+        <button type="button" id="pickWeekDateBtn" class="btn btn-sm btn-ghost" title="Pick ANY 7-day date range and dynamically update the day-of-week letters">
+          🗓️ Pick 7-Day Range...
+        </button>
+        <span class="divider-vertical"></span>
+        <button type="button" id="exportDataBtn" class="btn btn-sm btn-ghost" title="Export all lists & history as JSON backup">
+          Export
+        </button>
+        <button type="button" id="importDataBtn" class="btn btn-sm btn-ghost" title="Import lists & history from JSON backup">
+          Import
+        </button>
+        <input type="file" id="importFileInput" accept=".json" hidden />
+      </div>
+    </div>
+
+    <!-- Quick Interactive Guide & Stats Strip -->
+    <div class="stats-strip">
+      <div class="stats-items" id="statsBar">
+        <!-- Populated by JS -->
+      </div>
+      <div class="quick-tips">
+        <span><strong>Tips:</strong> Click top title to rename list</span>
+        <span class="tip-sep">•</span>
+        <span>Click day letters <kbd>M–S</kbd> to black out a day column</span>
+        <span class="tip-sep">•</span>
+        <span>Use row <kbd>Color ▾</kbd> &amp; <kbd>Actions ▾</kbd> menus for subtasks, notes, habits &amp; dates</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main class="workspace-container">
+    <!-- Printable Paper Sheet Matching To Do List.png -->
+    <div class="planner-sheet-wrapper" id="plannerSheetWrapper">
+      <article class="planner-sheet" id="activePlannerSheet" aria-label="Weekly To-Do List Sheet">
+        <!-- TOP HEADER: Dynamic List Title (replaces "TO DO LIST" & scales to fit) + "WEEK: _______________" -->
+        <div class="sheet-header" id="sheetHeader">
+          <div class="sheet-title-box" id="sheetTitleBox">
+            <h2
+              class="sheet-main-title"
+              id="sheetMainTitle"
+              title="Click to rename this list"
+              tabindex="0"
+            >TO DO LIST</h2>
+          </div>
+          <div class="sheet-week-field">
+            <label for="weekInput" class="week-label">WEEK:</label>
+            <input
+              type="text"
+              id="weekInput"
+              class="week-input"
+              placeholder=""
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Week label or 7-day date range"
+            />
+          </div>
+        </div>
+
+        <!-- MAIN PLANNER GRID TABLE -->
+        <div class="table-container">
+          <table class="todo-grid" id="todoGrid" role="grid" aria-label="To-Do List Tasks and Weekly Tracker">
+            <colgroup>
+              <col class="col-day" />
+              <col class="col-day" />
+              <col class="col-day" />
+              <col class="col-day" />
+              <col class="col-day" />
+              <col class="col-day" />
+              <col class="col-day" />
+              <col class="col-task" />
+            </colgroup>
+            <thead>
+              <!-- Header Row 1: Dynamic 7 Day Letters (Click any day letter to check off & black out that column) -->
+              <tr class="grid-header-row-1" id="dayLettersHeaderRow">
+                <th scope="col" class="day-header" data-day-col="0" tabindex="0" title="Monday — Click to check off day & black out column">M</th>
+                <th scope="col" class="day-header" data-day-col="1" tabindex="0" title="Tuesday — Click to check off day & black out column">T</th>
+                <th scope="col" class="day-header" data-day-col="2" tabindex="0" title="Wednesday — Click to check off day & black out column">W</th>
+                <th scope="col" class="day-header" data-day-col="3" tabindex="0" title="Thursday — Click to check off day & black out column">T</th>
+                <th scope="col" class="day-header" data-day-col="4" tabindex="0" title="Friday — Click to check off day & black out column">F</th>
+                <th scope="col" class="day-header" data-day-col="5" tabindex="0" title="Saturday — Click to check off day & black out column">S</th>
+                <th scope="col" class="day-header" data-day-col="6" tabindex="0" title="Sunday — Click to check off day & black out column">S</th>
+                <th scope="col" rowspan="2" class="task-column-header">
+                  TO-DOs / APPOINTMENTS / EVENTS / HABITS / ROUTINES
+                </th>
+              </tr>
+              <!-- Header Row 2: 7 Sub-cells under the Day Letters (for day dates/numbers) -->
+              <tr class="grid-header-row-2" id="dayDatesRow">
+                <th class="day-subcell" data-day-col="0"><input type="text" class="day-date-input" data-day-index="0" maxlength="6" aria-label="Day 1 date or note" /></th>
+                <th class="day-subcell" data-day-col="1"><input type="text" class="day-date-input" data-day-index="1" maxlength="6" aria-label="Day 2 date or note" /></th>
+                <th class="day-subcell" data-day-col="2"><input type="text" class="day-date-input" data-day-index="2" maxlength="6" aria-label="Day 3 date or note" /></th>
+                <th class="day-subcell" data-day-col="3"><input type="text" class="day-date-input" data-day-index="3" maxlength="6" aria-label="Day 4 date or note" /></th>
+                <th class="day-subcell" data-day-col="4"><input type="text" class="day-date-input" data-day-index="4" maxlength="6" aria-label="Day 5 date or note" /></th>
+                <th class="day-subcell" data-day-col="5"><input type="text" class="day-date-input" data-day-index="5" maxlength="6" aria-label="Day 6 date or note" /></th>
+                <th class="day-subcell" data-day-col="6"><input type="text" class="day-date-input" data-day-index="6" maxlength="6" aria-label="Day 7 date or note" /></th>
+              </tr>
+            </thead>
+            <tbody id="todoTableBody">
+              <!-- Task & Subtask rows dynamically rendered by app.js (default 24 rows, auto-expands) -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Manual Row Management Controls (Hidden in Print & when Top Menu is Collapsed) -->
+        <div class="sheet-row-controls no-print">
+          <div class="row-controls-left">
+            <button type="button" id="addRowBtn" class="btn btn-sm btn-ghost">+ Add 1 Line</button>
+            <button type="button" id="addFiveRowsBtn" class="btn btn-sm btn-ghost">+ Add 5 Lines</button>
+            <button type="button" id="trimRowsBtn" class="btn btn-sm btn-ghost" title="Remove extra blank rows beyond the default 24 lines">Trim Extra Blank Lines</button>
+          </div>
+          <div class="row-count-info" id="rowCountInfo">24 lines (Auto-expands when full)</div>
+        </div>
+
+        <!-- BOTTOM LEGEND: KEYS -->
+        <footer class="sheet-footer" aria-label="Legend Keys">
+          <div class="keys-label">KEYS:</div>
+          <div class="keys-grid">
+            <div class="key-item" data-key-symbol="•" title="Click to use '•' stamp brush">
+              <span class="key-symbol key-bullet">•</span>
+              <span class="key-text">TO ACTION</span>
+            </div>
+            <div class="key-item" data-key-symbol=">" title="Click to use '>' stamp brush">
+              <span class="key-symbol key-arrow">&gt;</span>
+              <span class="key-text">MOVE TO NEXT DAY / WEEK</span>
+            </div>
+            <div class="key-item" data-key-symbol="X" title="Click to use 'X' stamp brush">
+              <span class="key-symbol key-x">X</span>
+              <span class="key-text">COMPLETED</span>
+            </div>
+            <div class="key-item" data-key-symbol="—" title="Click to use '—' stamp brush">
+              <span class="key-symbol key-dash">—</span>
+              <span class="key-text">NO NEED TO ACTION ANYMORE</span>
+            </div>
+          </div>
+        </footer>
+      </article>
+
+      <!-- Container for printing all lists at once when user chooses "Print All Lists" -->
+      <div id="printAllListsContainer" class="print-only" aria-hidden="true"></div>
+    </div>
+
+    <!-- Collapsible Task History Log Drawer (Hidden in print) -->
+    <aside class="history-drawer no-print" id="historyDrawer" aria-label="Task History Log" aria-hidden="true">
+      <div class="drawer-header">
+        <div>
+          <h2 class="drawer-title">Task History Log</h2>
+          <p class="drawer-subtitle">Completed, deleted, and deferred tasks. Bring any task back to your list.</p>
+        </div>
+        <button type="button" id="closeHistoryBtn" class="btn btn-icon" aria-label="Close History Log">✕</button>
+      </div>
+
+      <div class="drawer-filters">
+        <input
+          type="search"
+          id="historySearchInput"
+          class="drawer-search"
+          placeholder="Search history..."
+          aria-label="Search task history"
+        />
+        <div class="drawer-filter-row">
+          <select id="historyTypeFilter" class="toolbar-select" aria-label="Filter history by action type">
+            <option value="all">All Events</option>
+            <option value="completed">Completed (Blacked Out)</option>
+            <option value="deleted">Deleted / Cleared</option>
+            <option value="deferred">Deferred (&gt; Date)</option>
+            <option value="reset">Cleared via Reset</option>
+          </select>
+          <select id="historyScopeFilter" class="toolbar-select" aria-label="Filter history by list">
+            <option value="current">Current List</option>
+            <option value="all">All Lists</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="drawer-body" id="historyListContainer">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="drawer-footer">
+        <button type="button" id="clearHistoryBtn" class="btn btn-sm btn-ghost-danger">Clear History Log</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Right-Click / Quick Day Cell Symbol Popover -->
+  <div id="daySymbolPopover" class="day-symbol-popover no-print" hidden role="menu" aria-label="Choose day symbol">
+    <button type="button" class="popover-item" data-symbol="•" role="menuitem">
+      <span class="pop-sym">•</span> <span>To Action</span> <kbd>1</kbd>
+    </button>
+    <button type="button" class="popover-item" data-symbol="X" role="menuitem">
+      <span class="pop-sym">X</span> <span>Completed</span> <kbd>2</kbd>
+    </button>
+    <button type="button" class="popover-item" data-symbol=">" role="menuitem">
+      <span class="pop-sym">&gt;</span> <span>Move to Next Day / Week</span> <kbd>3</kbd>
+    </button>
+    <button type="button" class="popover-item" data-symbol="—" role="menuitem">
+      <span class="pop-sym">—</span> <span>No Need to Action</span> <kbd>4</kbd>
+    </button>
+    <hr class="popover-divider" />
+    <button type="button" class="popover-item popover-clear" data-symbol="" role="menuitem">
+      <span class="pop-sym">⌫</span> <span>Clear Cell</span> <kbd>0</kbd>
+    </button>
+  </div>
+
+  <!-- MODAL 1: Reset To-Do List Confirmation Modal -->
+  <div class="modal-backdrop no-print" id="resetModalBackdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+      <div class="modal-header">
+        <h3 id="resetModalTitle" class="modal-title">Reset To-Do List?</h3>
+        <button type="button" class="btn btn-icon modal-close-btn" data-close-modal="resetModalBackdrop" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="resetModalSummary">
+          Are you sure you want to reset <strong id="resetListNameTarget">this list</strong>?
+        </p>
+        <div class="modal-info-box">
+          <label class="checkbox-option">
+            <input type="checkbox" id="keepPinnedOnResetCheckbox" checked />
+            <div>
+              <strong>Keep pinned &amp; habit tasks (📌 / ↻) for next week</strong>
+              <p class="option-subtext">Pinned and Habit tasks stay on the list week-to-week. Any pinned task that was completed/blacked-out this week will have its text restored for the new week.</p>
+            </div>
+          </label>
+          <label class="checkbox-option">
+            <input type="checkbox" id="clearWeekHeaderOnResetCheckbox" />
+            <div>
+              <strong>Also clear the WEEK header, checked-off day columns &amp; M–S dates</strong>
+              <p class="option-subtext">Uncheck to keep the current week label, or check to start with a blank week header.</p>
+            </div>
+          </label>
+        </div>
+        <p class="modal-note">
+          All cleared tasks are saved to your <strong>History Log</strong> and you can also undo this reset immediately with <kbd>Ctrl+Z</kbd>.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="resetModalBackdrop">Cancel</button>
+        <button type="button" id="confirmResetBtn" class="btn btn-danger">Reset To-Do List</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Schedule / Defer Task Date Modal ('>' Mark fills all days until target date or 'Unknown') -->
+  <div class="modal-backdrop no-print" id="dateModalBackdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="dateModalTitle">
+      <div class="modal-header">
+        <h3 id="dateModalTitle" class="modal-title">Schedule / Move Task (&gt;)</h3>
+        <button type="button" class="btn btn-icon modal-close-btn" data-close-modal="dateModalBackdrop" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Specify a future target date below, or choose <strong>Unknown</strong> if the date is not yet known. All days on the to-do list will be filled with <strong>&gt;</strong> until that date (or across all days if <strong>Unknown</strong>).
+        </p>
+        <div class="modal-task-preview" id="dateModalTaskPreview"></div>
+
+        <div class="modal-info-box" style="margin-bottom: 12px;">
+          <label class="checkbox-option">
+            <input type="checkbox" id="unknownDateCheckbox" />
+            <div>
+              <strong>Date is Unknown (Fill all days with <kbd>&gt;</kbd> until changed)</strong>
+              <p class="option-subtext">Marks the task as <kbd>&gt; Unknown</kbd> and fills every day with <kbd>&gt;</kbd> until you update or clear it.</p>
+            </div>
+          </label>
+        </div>
+
+        <div class="form-group" id="specificDateInputGroup">
+          <label for="deferredDateInput" class="form-label">Target Completion / Action Date (or type "unknown"):</label>
+          <input type="date" id="deferredDateInput" class="form-input" />
+        </div>
+
+        <div class="quick-date-chips">
+          <button type="button" class="chip-btn chip-unknown" id="chipUnknownDateBtn">Unknown Date (&gt; All Days)</button>
+          <button type="button" class="chip-btn" data-quick-days="1">Tomorrow</button>
+          <button type="button" class="chip-btn" data-quick-days="3">+3 Days</button>
+          <button type="button" class="chip-btn" data-quick-days="7">Next Week (+7d)</button>
+          <button type="button" class="chip-btn" data-quick-days="14">In 2 Weeks</button>
+          <button type="button" class="chip-btn" data-quick-days="30">Next Month</button>
+        </div>
+
+        <div class="form-group" style="margin-top: 14px;">
+          <label for="deferredDayColumnSelect" class="form-label">Fill <kbd>&gt;</kbd> Starting From:</label>
+          <select id="deferredDayColumnSelect" class="form-input">
+            <option value="0">Day 1 (Start of week — Fill all days until target date)</option>
+            <option value="1">Day 2</option>
+            <option value="2">Day 3</option>
+            <option value="3">Day 4</option>
+            <option value="4">Day 5</option>
+            <option value="5">Day 6</option>
+            <option value="6">Day 7</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-top: 12px;">
+          <label for="deferredNoteInput" class="form-label">Optional Note (e.g. reason or time):</label>
+          <input type="text" id="deferredNoteInput" class="form-input" placeholder="e.g., Waiting on client reply, 2:00 PM..." maxlength="80" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="clearDeferredDateBtn" class="btn btn-ghost-danger" style="margin-right: auto;">Clear Date &amp; &gt;</button>
+        <button type="button" class="btn btn-secondary" data-close-modal="dateModalBackdrop">Cancel</button>
+        <button type="button" id="saveDeferredDateBtn" class="btn btn-primary">Save &amp; Fill &gt;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Create / Rename List Modal -->
+  <div class="modal-backdrop no-print" id="listModalBackdrop" hidden>
+    <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="listModalTitle">
+      <div class="modal-header">
+        <h3 id="listModalTitle" class="modal-title">New To-Do List</h3>
+        <button type="button" class="btn btn-icon modal-close-btn" data-close-modal="listModalBackdrop" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="listNameInput" class="form-label">List Title (Replaces "TO DO LIST" at the top of the sheet):</label>
+          <input type="text" id="listNameInput" class="form-input" placeholder="e.g., TO DO LIST, WORK PROJECTS, PERSONAL..." maxlength="80" />
+        </div>
+        <div class="form-group" style="margin-top: 12px;">
+          <label for="listWeekInitInput" class="form-label">Week Header (optional):</label>
+          <input type="text" id="listWeekInitInput" class="form-input" placeholder="e.g., Nov 27 – Dec 3, 2026" maxlength="50" />
+        </div>
+        <div class="form-group" style="margin-top: 12px;">
+          <label class="form-label">List Tab Accent Color:</label>
+          <div class="color-dot-picker" id="listColorPicker">
+            <button type="button" class="color-dot-option selected" data-color="#2563eb" style="background:#2563eb" aria-label="Blue"></button>
+            <button type="button" class="color-dot-option" data-color="#16a34a" style="background:#16a34a" aria-label="Green"></button>
+            <button type="button" class="color-dot-option" data-color="#ea580c" style="background:#ea580c" aria-label="Orange"></button>
+            <button type="button" class="color-dot-option" data-color="#9333ea" style="background:#9333ea" aria-label="Purple"></button>
+            <button type="button" class="color-dot-option" data-color="#dc2626" style="background:#dc2626" aria-label="Red"></button>
+            <button type="button" class="color-dot-option" data-color="#0d9488" style="background:#0d9488" aria-label="Teal"></button>
+            <button type="button" class="color-dot-option" data-color="#111827" style="background:#111827" aria-label="Charcoal"></button>
+          </div>
+        </div>
+        <div class="form-group" id="carryPinnedGroup" style="margin-top: 12px;">
+          <label class="checkbox-option">
+            <input type="checkbox" id="copyPinnedToNewListCheckbox" checked />
+            <div>
+              <strong>Include pinned &amp; habit tasks (📌 / ↻) from current list</strong>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="listModalBackdrop">Cancel</button>
+        <button type="button" id="saveListModalBtn" class="btn btn-primary">Save List</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Print Options Modal -->
+  <div class="modal-backdrop no-print" id="printModalBackdrop" hidden>
+    <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="printModalTitle">
+      <div class="modal-header">
+        <h3 id="printModalTitle" class="modal-title">Print To-Do List (Single Page)</h3>
+        <button type="button" class="btn btn-icon modal-close-btn" data-close-modal="printModalBackdrop" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">Each To-Do List is automatically scaled to fit cleanly on <strong>one single page</strong> without top headers or bottom footers (all collapsed subtasks automatically print expanded):</p>
+        <div class="modal-info-box">
+          <label class="checkbox-option">
+            <input type="radio" name="printScope" value="current" checked />
+            <div>
+              <strong>Print Current List Only (1 Page)</strong>
+              <p class="option-subtext">Fits the entire active To-Do List (with subtasks expanded) onto a single printed page.</p>
+            </div>
+          </label>
+          <label class="checkbox-option" style="margin-top: 8px;">
+            <input type="radio" name="printScope" value="all" />
+            <div>
+              <strong>Print All Lists (1 Page per List)</strong>
+              <p class="option-subtext">Prints every labeled To-Do List, each fitted onto its own single page.</p>
+            </div>
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="printModalBackdrop">Cancel</button>
+        <button type="button" id="confirmPrintBtn" class="btn btn-primary">🖨️ Print Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Keyboard Shortcuts & Legend Reference Modal -->
+  <div class="modal-backdrop no-print" id="shortcutsModalBackdrop" hidden>
+    <div class="modal-dialog modal-lg" role="dialog" aria-modal="true" aria-labelledby="shortcutsModalTitle">
+      <div class="modal-header">
+        <h3 id="shortcutsModalTitle" class="modal-title">Keyboard Shortcuts &amp; Planner Guide</h3>
+        <button type="button" class="btn btn-icon modal-close-btn" data-close-modal="shortcutsModalBackdrop" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body shortcuts-grid">
+        <div class="shortcut-section">
+          <h4>Global Actions</h4>
+          <div class="shortcut-row"><kbd>Ctrl</kbd> + <kbd>Z</kbd> <span>Undo last action</span></div>
+          <div class="shortcut-row"><kbd>Ctrl</kbd> + <kbd>Y</kbd> / <kbd>Ctrl+Shift+Z</kbd> <span>Redo action</span></div>
+          <div class="shortcut-row"><kbd>Ctrl</kbd> + <kbd>P</kbd> <span>Print To-Do List (Single Page)</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>T</kbd> <span>Collapse / Expand Top Menu</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>H</kbd> <span>Toggle Task History Log</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>N</kbd> <span>Create New Labeled List</span></div>
+          <div class="shortcut-row"><kbd>?</kbd> (outside input) <span>Open Shortcuts Guide</span></div>
+        </div>
+        <div class="shortcut-section">
+          <h4>Task &amp; Subtask Controls</h4>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>S</kbd> <span>Add indented Subtask underneath task</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>M</kbd> <span>Open Notes textbox modal for task/subtask</span></div>
+          <div class="shortcut-row"><kbd>Enter</kbd> or <kbd>↓</kbd> / <kbd>↑</kbd> <span>Move to next / previous row</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>↑</kbd> / <kbd>↓</kbd> <span>Reorder task row (and its subtasks)</span></div>
+          <div class="shortcut-row"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> or <kbd>Alt+C</kbd> <span>Toggle Completed (Black out line &amp; remove text)</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> / <kbd>0</kbd> <span>Highlight Green / Yellow / Orange / Clear</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>B</kbd> <span>Toggle Daily Habit (fills <kbd>•</kbd> every day &amp; auto-pins)</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>P</kbd> <span>Pin / Unpin task week-to-week (📌)</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>D</kbd> <span>Specify future date or "Unknown" (<kbd>&gt;</kbd>)</span></div>
+          <div class="shortcut-row"><kbd>Alt</kbd> + <kbd>Backspace</kbd> <span>Delete / Clear task row</span></div>
+        </div>
+        <div class="shortcut-section">
+          <h4>Day Columns &amp; Cells (M–S)</h4>
+          <div class="shortcut-row"><kbd>Click Top Letter</kbd> <span>Check off day (Blacks out entire column)</span></div>
+          <div class="shortcut-row"><kbd>Click Cell</kbd> / <kbd>Space</kbd> <span>Cycle symbol (<kbd>•</kbd> → <kbd>X</kbd> → <kbd>&gt;</kbd> → <kbd>—</kbd> → Blank)</span></div>
+          <div class="shortcut-row"><kbd>Right-Click Cell</kbd> <span>Open symbol picker menu</span></div>
+          <div class="shortcut-row"><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> / <kbd>4</kbd> <span>Set <kbd>•</kbd> / <kbd>X</kbd> / <kbd>&gt;</kbd> / <kbd>—</kbd></span></div>
+          <div class="shortcut-row"><kbd>0</kbd> / <kbd>Backspace</kbd> <span>Clear cell symbol</span></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close-modal="shortcutsModalBackdrop">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Pick ANY 7-Day Range for the Week Modal -->
+  <div class="modal-backdrop no-print" id="weekRangeModalBackdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="weekRangeModalTitle">
+      <div class="modal-header">
+        <h3 id="weekRangeModalTitle" class="modal-title">Pick Any 7-Day Range for the Week</h3>
+        <button type="button" class="btn btn-icon modal-close-btn" data-close-modal="weekRangeModalBackdrop" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Pick <strong>any 7-day range</strong> starting on any day of the week. The 7 column letters (<kbd>M</kbd>, <kbd>T</kbd>, <kbd>W</kbd>, <kbd>T</kbd>, <kbd>F</kbd>, <kbd>S</kbd>, <kbd>S</kbd>) and dates will automatically update to match your exact 7-day range.
+        </p>
+
+        <div class="range-inputs-grid">
+          <div class="form-group">
+            <label for="rangeStartDateInput" class="form-label">Start Date (Day 1 of 7):</label>
+            <input type="date" id="rangeStartDateInput" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label for="rangeEndDateInput" class="form-label">End Date (Day 7 of 7):</label>
+            <input type="date" id="rangeEndDateInput" class="form-input" />
+          </div>
+        </div>
+
+        <div class="quick-date-chips" style="margin-top: 10px;">
+          <button type="button" class="chip-btn" id="presetToday7Btn">7 Days From Today</button>
+          <button type="button" class="chip-btn" id="presetMonSunBtn">This Week (Mon–Sun)</button>
+          <button type="button" class="chip-btn" id="presetSunSatBtn">This Week (Sun–Sat)</button>
+          <button type="button" class="chip-btn" id="presetTomorrow7Btn">7 Days From Tomorrow</button>
+        </div>
+
+        <div class="range-preview-box">
+          <div class="form-label" style="margin-bottom: 6px;">Live 7-Day Column Header Preview:</div>
+          <div class="range-preview-strip" id="rangePreviewStrip">
+            <!-- Dynamically populated 7-day preview cells -->
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="weekRangeModalBackdrop">Cancel</button>
+        <button type="button" id="applyWeekRangeBtn" class="btn btn-primary">Apply 7-Day Range</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: Task & Subtask Notes Modal -->
+  <div class="modal-backdrop no-print" id="notesModalBackdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="notesModalTitle">
+      <div class="modal-header">
+        <h3 id="notesModalTitle" class="modal-title">Task Notes</h3>
+        <button type="button" class="btn btn-icon modal-close-btn" data-close-modal="notesModalBackdrop" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-task-preview" id="notesModalTaskPreview"></div>
+        <div class="form-group">
+          <label for="taskNotesTextarea" class="form-label">Paste or type notes for this task or subtask:</label>
+          <textarea
+            id="taskNotesTextarea"
+            class="form-textarea"
+            rows="8"
+            placeholder="Paste links, details, meeting notes, or checklist items here..."
+          ></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="clearTaskNotesBtn" class="btn btn-ghost-danger" style="margin-right: auto;">Clear Notes</button>
+        <button type="button" class="btn btn-secondary" data-close-modal="notesModalBackdrop">Cancel</button>
+        <button type="button" id="saveTaskNotesBtn" class="btn btn-primary">Save Notes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification with Quick Undo -->
+  <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

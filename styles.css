@@ -1,0 +1,2134 @@
+/* ==========================================================================
+   INTERACTIVE TO-DO LIST PLANNER — STYLESHEET
+   Faithful reproduction of To Do List.png + Rich Interactive Workspace
+   ========================================================================== */
+
+:root {
+  /* Fonts */
+  --font-title: 'Bebas Neue', 'Oswald', 'Impact', 'Arial Narrow', sans-serif;
+  --font-planner: 'Barlow Condensed', 'Oswald', 'Arial Narrow', sans-serif;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Planner Sheet Colors */
+  --paper-bg: #ffffff;
+  --ink-black: #111111;
+  --grid-border-outer: #111111;
+  --grid-border-inner: #262626;
+
+  /* Marker Highlight Colors (High contrast, print-safe) */
+  --hl-green-bg: #bbf7d0;
+  --hl-green-day-bg: #dcfce7;
+  --hl-green-accent: #16a34a;
+
+  --hl-yellow-bg: #fef08a;
+  --hl-yellow-day-bg: #fef9c3;
+  --hl-yellow-accent: #ca8a04;
+
+  --hl-orange-bg: #fed7aa;
+  --hl-orange-day-bg: #ffedd5;
+  --hl-orange-accent: #ea580c;
+
+  /* Workspace Chrome Colors */
+  --ws-bg: #eef0f4;
+  --toolbar-bg: #ffffff;
+  --toolbar-border: #dde1e7;
+  --text-main: #1f2937;
+  --text-muted: #6b7280;
+  --primary: #1d4ed8;
+  --primary-hover: #1e40af;
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+
+  /* Dynamic Print Scaling Variables (Computed before print based on row count) */
+  --print-row-height: 27px;
+  --print-header-row-height: 27px;
+  --print-cell-font-size: 14px;
+  --print-title-size: 54px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100vh;
+  background-color: var(--ws-bg);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* ==========================================================================
+   COLLAPSIBLE TOP MENU & FLOATING RESTORE BUTTON
+   ========================================================================== */
+.floating-expand-menu-btn {
+  display: none;
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  z-index: 250;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 99px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.floating-expand-menu-btn:hover {
+  opacity: 1;
+  transform: translateY(1px);
+}
+
+body.top-menu-collapsed .app-toolbar {
+  display: none !important;
+}
+
+body.top-menu-collapsed .sheet-row-controls {
+  display: none !important;
+}
+
+body.top-menu-collapsed .floating-expand-menu-btn {
+  display: inline-flex;
+}
+
+body.top-menu-collapsed .workspace-container {
+  padding-top: 20px;
+}
+
+/* ==========================================================================
+   TOP APPLICATION TOOLBAR & TABS (Screen Only)
+   ========================================================================== */
+.app-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--toolbar-bg);
+  border-bottom: 1px solid var(--toolbar-border);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.toolbar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 20px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #111827;
+  color: #ffffff;
+}
+
+.app-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.2;
+}
+
+.save-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.save-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  display: inline-block;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.action-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #f8fafc;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.toolbar-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: #ffffff;
+  color: #1f2937;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-sm {
+  font-size: 12px;
+  padding: 4px 9px;
+}
+
+.btn-icon {
+  padding: 6px 8px;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #ffffff;
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+}
+
+.btn-danger-outline {
+  background: #fff5f5;
+  border-color: #fecaca;
+  color: var(--danger);
+}
+.btn-danger-outline:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #fca5a5;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: #334155;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.btn-ghost-danger {
+  background: transparent;
+  color: var(--danger);
+}
+.btn-ghost-danger:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.btn-stamp {
+  min-width: 28px;
+  padding: 4px 8px;
+  font-weight: 700;
+  font-size: 12px;
+  background: transparent;
+  color: #475569;
+}
+.btn-stamp.active {
+  background: #111827;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 99px;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.toolbar-select {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1e293b;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+/* Multiple To-Do Lists Tab Bar */
+.lists-tab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 20px;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--toolbar-border);
+  overflow-x: auto;
+}
+
+.lists-tabs-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.list-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.list-tab:hover {
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.list-tab.active {
+  background: #111827;
+  color: #ffffff;
+  border-color: #111827;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.15);
+}
+
+.list-tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.list-tab-count {
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.25);
+  color: inherit;
+}
+
+.list-tab.active .list-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.lists-tab-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.divider-vertical {
+  width: 1px;
+  height: 18px;
+  background: #cbd5e1;
+  margin: 0 4px;
+}
+
+/* Stats & Quick Tips Bar */
+.stats-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 20px;
+  background: #ffffff;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.stats-items {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+
+.stat-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1px solid rgba(0,0,0,0.2);
+}
+
+.quick-tips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #64748b;
+}
+
+.tip-sep {
+  color: #cbd5e1;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #1e293b;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  box-shadow: 0 1px 0 #cbd5e1;
+}
+
+.sr-only-date {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   MAIN WORKSPACE & PAPER PLANNER SHEET (Matches To Do List.png)
+   ========================================================================== */
+.workspace-container {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 28px 20px 60px;
+  gap: 24px;
+  position: relative;
+}
+
+.planner-sheet-wrapper {
+  width: 100%;
+  max-width: 880px;
+  flex-shrink: 0;
+}
+
+.planner-sheet {
+  background: var(--paper-bg);
+  width: 100%;
+  padding: 36px 48px 34px;
+  border-radius: 3px;
+  box-shadow:
+    0 10px 30px rgba(15, 23, 42, 0.09),
+    0 1px 4px rgba(15, 23, 42, 0.06);
+  position: relative;
+}
+
+/* ==========================================================================
+   TO DO LIST.PNG HEADER: Dynamic List Name (replaces "TO DO LIST") + "WEEK: ___"
+   ========================================================================== */
+.sheet-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 10px;
+  width: 100%;
+}
+
+.sheet-title-box {
+  max-width: 58%;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: baseline;
+}
+
+.sheet-main-title {
+  font-family: var(--font-title);
+  font-size: var(--screen-title-size, 86px);
+  font-weight: 700;
+  line-height: 0.88;
+  letter-spacing: 0.015em;
+  color: var(--ink-black);
+  text-transform: uppercase;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+
+.sheet-main-title:hover {
+  opacity: 0.78;
+}
+
+.sheet-week-field {
+  display: flex;
+  align-items: baseline;
+  flex-grow: 1;
+  min-width: 220px;
+  gap: 8px;
+  padding-bottom: 3px;
+}
+
+.week-label {
+  font-family: var(--font-planner);
+  font-size: 23px;
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  color: var(--ink-black);
+  text-transform: uppercase;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.week-input {
+  width: 100%;
+  border: none;
+  border-bottom: 1.5px solid var(--ink-black);
+  background: transparent;
+  font-family: var(--font-planner);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink-black);
+  padding: 0 6px 2px;
+  outline: none;
+}
+
+.week-input:focus {
+  background: rgba(37, 99, 235, 0.04);
+}
+
+/* ==========================================================================
+   MAIN PLANNER TABLE GRID (Exact match to To Do List.png)
+   ========================================================================== */
+.table-container {
+  width: 100%;
+}
+
+.todo-grid {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1.8px solid var(--grid-border-outer);
+  table-layout: fixed;
+  background: #ffffff;
+}
+
+.col-day {
+  width: 40px;
+}
+
+.col-task {
+  width: auto;
+}
+
+.todo-grid th,
+.todo-grid td {
+  border: 1px solid var(--grid-border-inner);
+  padding: 0;
+  vertical-align: middle;
+}
+
+/* Header Row 1: Dynamic Day Letters (M T W T F S S) — Clickable to Check Off & Black Out Column */
+.grid-header-row-1 {
+  height: 36px;
+}
+
+.day-header {
+  font-family: var(--font-planner);
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--ink-black);
+  text-align: center;
+  user-select: none;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.day-header:hover {
+  background-color: rgba(15, 23, 42, 0.07);
+}
+
+.day-header:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.task-column-header {
+  font-family: var(--font-planner);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0.025em;
+  color: var(--ink-black);
+  text-align: center;
+  padding: 0 12px;
+  user-select: none;
+}
+
+/* Header Row 2: Editable date cells under M T W T F S S */
+.grid-header-row-2 {
+  height: 35px;
+}
+
+.day-subcell {
+  height: 35px;
+  position: relative;
+}
+
+.day-date-input {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  text-align: center;
+  font-family: var(--font-planner);
+  font-size: 14px;
+  font-weight: 500;
+  color: #333333;
+  outline: none;
+  padding: 0 2px;
+}
+
+.day-date-input:focus {
+  background: #eff6ff;
+}
+
+/* ==========================================================================
+   CHECKED-OFF DAY COLUMN: MARK ENTIRE COLUMN AS BLACK
+   ========================================================================== */
+th.day-header.day-col-blackout {
+  background-color: var(--ink-black) !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+  border-color: var(--ink-black) !important;
+}
+
+th.day-subcell.day-col-blackout {
+  background-color: var(--ink-black) !important;
+  border-color: var(--ink-black) !important;
+}
+
+th.day-subcell.day-col-blackout .day-date-input {
+  color: transparent !important;
+  background: transparent !important;
+  pointer-events: none;
+}
+
+td.day-cell.day-col-blackout {
+  background-color: var(--ink-black) !important;
+  color: transparent !important;
+  border-color: var(--ink-black) !important;
+}
+
+/* ==========================================================================
+   TASK ROWS, SUBTASK ROWS & DAY CELLS
+   ========================================================================== */
+.task-row {
+  height: 36px;
+  transition: background-color 0.1s ease;
+}
+
+/* Subtask Row Styling: Indented to the right underneath main task */
+.task-row.subtask-row .task-cell-inner {
+  padding-left: 28px;
+}
+
+.subtask-indent-marker {
+  font-family: var(--font-planner);
+  font-size: 16px;
+  font-weight: 600;
+  color: #475569;
+  user-select: none;
+  flex-shrink: 0;
+  line-height: 1;
+  margin-right: 1px;
+}
+
+/* Collapse/Expand Subtasks Toggle Button on Parent Main Task */
+.subtask-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 19px;
+  padding: 0 5px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #334155;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.subtask-collapse-btn:hover {
+  background: #111827;
+  color: #ffffff;
+  border-color: #111827;
+}
+
+/* Collapsed Subtask Row: Hidden on Screen, Always Expanded in Print */
+.task-row.subtask-collapsed-hidden {
+  display: none;
+}
+
+.task-row.dragging {
+  opacity: 0.45;
+  background: #e2e8f0 !important;
+}
+
+.task-row.drag-over-top > td {
+  border-top: 2.5px solid var(--primary) !important;
+}
+
+.task-row.drag-over-bottom > td {
+  border-bottom: 2.5px solid var(--primary) !important;
+}
+
+/* Day Tracker Cell (M T W T F S S per row) */
+.day-cell {
+  width: 40px;
+  height: 36px;
+  text-align: center;
+  vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+  font-family: var(--font-planner);
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--ink-black);
+  transition: background-color 0.1s ease;
+}
+
+.day-cell:hover {
+  background-color: rgba(15, 23, 42, 0.05);
+}
+
+.day-cell:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+  background-color: rgba(37, 99, 235, 0.08);
+}
+
+.day-cell[data-symbol="•"] {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.day-cell[data-symbol="X"] {
+  font-weight: 500;
+  font-size: 18px;
+}
+
+.day-cell[data-symbol=">"] {
+  font-weight: 600;
+  font-size: 19px;
+}
+
+.day-cell[data-symbol="—"] {
+  font-weight: 500;
+  font-size: 18px;
+}
+
+/* ==========================================================================
+   HIGHLIGHT COLORS: GREEN, YELLOW, ORANGE
+   ========================================================================== */
+.task-row.highlight-green .task-cell {
+  background-color: var(--hl-green-bg);
+}
+.task-row.highlight-green .day-cell:not(.day-col-blackout) {
+  background-color: var(--hl-green-day-bg);
+}
+
+.task-row.highlight-yellow .task-cell {
+  background-color: var(--hl-yellow-bg);
+}
+.task-row.highlight-yellow .day-cell:not(.day-col-blackout) {
+  background-color: var(--hl-yellow-day-bg);
+}
+
+.task-row.highlight-orange .task-cell {
+  background-color: var(--hl-orange-bg);
+}
+.task-row.highlight-orange .day-cell:not(.day-col-blackout) {
+  background-color: var(--hl-orange-day-bg);
+}
+
+/* ==========================================================================
+   TASK CELL (Right Column: Checkbox + Task Input / Blackout Bar + Controls)
+   ========================================================================== */
+.task-cell {
+  height: 36px;
+  position: relative;
+  padding: 0;
+  overflow: visible;
+}
+
+.task-cell-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 35px;
+  padding: 0 10px 0 4px;
+  gap: 5px;
+  position: relative;
+}
+
+/* Drag Handle (Screen only, visible on row hover/focus) */
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.12s ease, color 0.12s ease;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.task-row:hover .drag-handle,
+.task-row:focus-within .drag-handle {
+  opacity: 1;
+}
+
+.drag-handle:hover {
+  color: #1e293b;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+/* Square Checkbox Matching To Do List.png */
+.task-checkbox-btn {
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid var(--ink-black);
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  font-family: var(--font-planner);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-black);
+  transition: transform 0.1s ease, background-color 0.1s ease;
+}
+
+.task-checkbox-btn:hover {
+  background: #f1f5f9;
+  transform: scale(1.05);
+}
+
+.task-checkbox-btn.checked {
+  background: var(--ink-black);
+  color: #ffffff;
+}
+
+/* Task Line Area (Holds Input + Status Chips OR Blackout Bar) */
+.task-line-area {
+  display: flex;
+  align-items: center;
+  flex-grow: 1;
+  height: 100%;
+  min-width: 0;
+  position: relative;
+  gap: 6px;
+}
+
+.task-input {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  font-family: var(--font-planner);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  color: var(--ink-black);
+  outline: none;
+  padding: 0 4px;
+  min-width: 60px;
+}
+
+.task-input::placeholder {
+  color: transparent;
+}
+
+.task-row:hover .task-input::placeholder,
+.task-input:focus::placeholder {
+  color: rgba(100, 116, 139, 0.45);
+}
+
+/* ==========================================================================
+   COMPLETED STATE: BLACK OUT THE LINE & REMOVE TEXT
+   ========================================================================== */
+.task-row.row-completed .task-cell {
+  background-color: var(--ink-black) !important;
+}
+
+.task-blackout-bar {
+  display: none;
+  width: 100%;
+  height: 100%;
+  background-color: var(--ink-black);
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px;
+}
+
+.task-row.row-completed .task-blackout-bar {
+  display: flex;
+}
+
+.task-row.row-completed .task-input,
+.task-row.row-completed .task-badges {
+  display: none !important;
+}
+
+.task-row.row-completed .task-checkbox-btn {
+  border-color: #ffffff;
+  background: var(--ink-black);
+  color: #ffffff;
+  z-index: 2;
+}
+
+.task-row.row-completed .subtask-indent-marker {
+  color: #94a3b8;
+}
+
+.task-row.row-completed .drag-handle {
+  color: #94a3b8;
+}
+
+/* Status Badges on Row (Notes 📝, Habit ↻, Pinned 📌 & Deferred Date >) */
+.task-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.badge-notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ede9fe;
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.badge-notes:hover {
+  background: #ddd6fe;
+}
+
+.badge-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.08);
+  color: #1e293b;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.badge-habit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #0f766e;
+  color: #ffffff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.badge-habit:hover {
+  background: #115e59;
+}
+
+.badge-deferred {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-planner);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #111827;
+  color: #ffffff;
+  cursor: pointer;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.badge-deferred:hover {
+  background: var(--primary);
+}
+
+/* ==========================================================================
+   ROW OVERLAY MENU: STREAMLINED COLORS & ACTIONS DROPDOWNS
+   ========================================================================== */
+.row-actions {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  background: rgba(255, 255, 255, 0.97);
+  padding: 3px 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.task-row:hover .row-actions,
+.task-row.has-open-dropdown .row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.task-row.has-open-dropdown {
+  z-index: 60;
+  position: relative;
+}
+
+/* Do NOT show the overlay when the user is typing in or hovering over a focused task textbox */
+.task-row.suppress-row-overlay:not(.has-open-dropdown) .row-actions,
+.task-row:has(.task-input:focus):not(.has-open-dropdown) .row-actions {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.row-dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.row-dropdown-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  height: 22px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.row-dropdown-btn:hover,
+.row-dropdown.open .row-dropdown-btn {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.color-indicator-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  display: inline-block;
+  background: #ffffff;
+}
+
+.color-indicator-dot.dot-green {
+  background: #4ade80;
+}
+.color-indicator-dot.dot-yellow {
+  background: #facc15;
+}
+.color-indicator-dot.dot-orange {
+  background: #fb923c;
+}
+
+.row-dropdown-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 350;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+  padding: 5px;
+  min-width: 175px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row-dropdown-menu.flip-up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.row-dropdown.open .row-dropdown-menu {
+  display: flex;
+}
+
+.row-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #1e293b;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.row-dropdown-item:hover {
+  background: #f1f5f9;
+}
+
+.row-dropdown-item.active {
+  background: #eff6ff;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.row-dropdown-item.item-danger {
+  color: var(--danger);
+}
+
+.row-dropdown-item.item-danger:hover {
+  background: #fee2e2;
+}
+
+.item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* Manual Row Controls Below Grid */
+.sheet-row-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 4px 0;
+}
+
+.row-controls-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row-count-info {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   SHEET FOOTER LEGEND: "KEYS:" (Matches To Do List.png)
+   ========================================================================== */
+.sheet-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  margin-top: 14px;
+  padding-left: 2px;
+  font-family: var(--font-planner);
+  color: var(--ink-black);
+  user-select: none;
+}
+
+.keys-label {
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  padding-top: 8px;
+}
+
+.keys-grid {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 38px;
+  row-gap: 2px;
+}
+
+.key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  padding: 1px 6px;
+  border-radius: 4px;
+  transition: background-color 0.12s ease;
+}
+
+.key-item:hover {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+.key-item.active-key {
+  background-color: #111827;
+  color: #ffffff;
+}
+
+.key-symbol {
+  display: inline-block;
+  min-width: 14px;
+  text-align: center;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   TASK HISTORY LOG DRAWER
+   ========================================================================== */
+.history-drawer {
+  width: 360px;
+  max-height: calc(100vh - 160px);
+  position: sticky;
+  top: 136px;
+  background: #ffffff;
+  border: 1px solid var(--toolbar-border);
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.history-drawer.open {
+  display: flex;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.drawer-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.drawer-subtitle {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.drawer-filters {
+  padding: 10px 14px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawer-search {
+  width: 100%;
+  padding: 6px 10px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.drawer-filter-row {
+  display: flex;
+  gap: 6px;
+}
+
+.drawer-filter-row .toolbar-select {
+  flex: 1;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 260px;
+  max-height: 540px;
+}
+
+.history-empty {
+  text-align: center;
+  padding: 36px 16px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.history-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.12s ease;
+}
+
+.history-card:hover {
+  border-color: #cbd5e1;
+}
+
+.history-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.history-type-badge {
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.history-type-completed {
+  background: #111827;
+  color: #ffffff;
+}
+
+.history-type-deleted {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.history-type-deferred {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.history-type-reset {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.history-time {
+  color: var(--text-muted);
+}
+
+.history-task-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.history-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: #475569;
+}
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.drawer-footer {
+  padding: 10px 14px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==========================================================================
+   POPOVER & MODALS
+   ========================================================================== */
+.day-symbol-popover {
+  position: fixed;
+  z-index: 300;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+  padding: 5px;
+  min-width: 210px;
+}
+
+.popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 5px;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  color: #1e293b;
+  cursor: pointer;
+  text-align: left;
+  gap: 10px;
+}
+
+.popover-item:hover {
+  background: #f1f5f9;
+}
+
+.pop-sym {
+  font-family: var(--font-planner);
+  font-weight: 700;
+  font-size: 16px;
+  width: 18px;
+  text-align: center;
+}
+
+.popover-divider {
+  border: none;
+  border-top: 1px solid #e2e8f0;
+  margin: 4px 0;
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.modal-dialog {
+  background: #ffffff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+  overflow: hidden;
+}
+
+.modal-dialog.modal-sm {
+  max-width: 400px;
+}
+
+.modal-dialog.modal-lg {
+  max-width: 720px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.modal-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.modal-body {
+  padding: 18px 20px;
+  font-size: 13.5px;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.modal-desc {
+  margin-bottom: 12px;
+}
+
+.modal-task-preview {
+  padding: 8px 12px;
+  background: #f8fafc;
+  border-left: 3px solid #111827;
+  border-radius: 4px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 14px;
+}
+
+.modal-info-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checkbox-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.checkbox-option input {
+  margin-top: 3px;
+}
+
+.option-subtext {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.modal-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.form-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.form-input {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  color: #0f172a;
+}
+
+.form-textarea {
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #0f172a;
+  resize: vertical;
+  min-height: 140px;
+}
+
+.form-textarea:focus,
+.form-input:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+  border-color: var(--primary);
+}
+
+.quick-date-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chip-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 99px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
+  cursor: pointer;
+}
+
+.chip-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.chip-btn.chip-unknown {
+  background: #111827;
+  color: #ffffff;
+  border-color: #111827;
+}
+
+.chip-btn.chip-unknown:hover {
+  background: #1e293b;
+}
+
+/* 7-Day Range Picker Modal Styles */
+.range-inputs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.range-preview-box {
+  margin-top: 16px;
+  padding: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.range-preview-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border: 1.5px solid #111111;
+  background: #ffffff;
+}
+
+.preview-day-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-right: 1px solid #262626;
+}
+
+.preview-day-col:last-child {
+  border-right: none;
+}
+
+.preview-day-letter {
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-planner);
+  font-size: 18px;
+  font-weight: 600;
+  color: #111111;
+  padding: 4px 0;
+  border-bottom: 1px solid #262626;
+}
+
+.preview-day-date {
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-planner);
+  font-size: 13px;
+  color: #334155;
+  padding: 3px 0;
+}
+
+.color-dot-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.color-dot-option {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.color-dot-option.selected {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 2px #ffffff inset;
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* Shortcuts Grid inside Modal */
+.shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 18px;
+}
+
+.shortcut-section h4 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  padding: 4px 0;
+  color: #334155;
+}
+
+/* ==========================================================================
+   TOAST NOTIFICATIONS (With Quick Undo)
+   ========================================================================== */
+.toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: #111827;
+  color: #ffffff;
+  padding: 10px 14px;
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+  font-size: 13px;
+  min-width: 250px;
+  max-width: 390px;
+  animation: toastSlideIn 0.18s ease-out;
+}
+
+.toast-undo-btn {
+  background: #3b82f6;
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.toast-undo-btn:hover {
+  background: #2563eb;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   PRINT STYLES (@media print)
+   - Zero top header or bottom footer (@page margin: 0)
+   - Collapsed subtasks ALWAYS print expanded
+   - Always fits the ENTIRE list onto ONE single page
+   ========================================================================== */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: portrait;
+    margin: 0 !important;
+  }
+
+  html, body {
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: hidden !important;
+  }
+
+  .no-print,
+  .floating-expand-menu-btn,
+  .subtask-collapse-btn {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  #printAllListsContainer {
+    display: none !important;
+  }
+
+  .workspace-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+
+  .planner-sheet-wrapper {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .planner-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    max-height: 98vh !important;
+    padding: 6mm 10mm 5mm !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* Collapsed subtasks ALWAYS print as expanded! */
+  .task-row.subtask-collapsed-hidden {
+    display: table-row !important;
+  }
+
+  body.printing-all-lists #activePlannerSheet {
+    display: none !important;
+  }
+
+  body.printing-all-lists #printAllListsContainer {
+    display: block !important;
+  }
+
+  body.printing-all-lists #printAllListsContainer .planner-sheet {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  body.printing-all-lists #printAllListsContainer .planner-sheet:last-child {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .sheet-header {
+    margin-bottom: 5px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .sheet-main-title {
+    font-size: min(var(--screen-title-size, 54px), var(--print-title-size, 54px)) !important;
+    line-height: 0.85 !important;
+  }
+
+  .week-label {
+    font-size: 18px !important;
+  }
+
+  .week-input {
+    font-size: 17px !important;
+  }
+
+  .table-container {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+  }
+
+  .grid-header-row-1,
+  .grid-header-row-2,
+  .day-subcell {
+    height: var(--print-header-row-height, 26px) !important;
+  }
+
+  .day-header {
+    font-size: 16px !important;
+  }
+
+  .task-column-header {
+    font-size: 15.5px !important;
+  }
+
+  th.day-header.day-col-blackout {
+    background-color: #111111 !important;
+    color: transparent !important;
+  }
+
+  .drag-handle,
+  .row-actions {
+    display: none !important;
+  }
+
+  .task-cell-inner {
+    padding-left: 8px !important;
+    height: var(--print-row-height, 27px) !important;
+  }
+
+  .task-row.subtask-row .task-cell-inner {
+    padding-left: 26px !important;
+  }
+
+  .task-row,
+  .day-cell,
+  .task-cell {
+    height: var(--print-row-height, 27px) !important;
+  }
+
+  .day-cell {
+    font-size: var(--print-cell-font-size, 15px) !important;
+  }
+
+  .task-input {
+    font-size: var(--print-cell-font-size, 15px);
+  }
+
+  .task-checkbox-btn {
+    width: 15px !important;
+    height: 15px !important;
+    font-size: 11px !important;
+  }
+
+  .sheet-footer {
+    margin-top: 6px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .keys-label {
+    font-size: 15px !important;
+    padding-top: 4px !important;
+  }
+
+  .key-item {
+    font-size: 14px !important;
+    padding: 0 4px !important;
+  }
+}
+
+/* Responsive adjustments */
+@media (max-width: 960px) {
+  .workspace-container {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .history-drawer {
+    width: 100%;
+    max-width: 880px;
+    position: static;
+    max-height: 450px;
+  }
+
+  .planner-sheet {
+    padding: 20px;
+  }
+
+  .sheet-main-title {
+    font-size: 56px;
+  }
+}
+
+.mobile-tools { display: none; }
+
+@media screen and (max-width: 700px) {
+  .app-toolbar { position: static; }
+  .mobile-tools { display: inline-flex; }
+  .app-toolbar:not(.tools-open) :is(.toolbar-actions,.lists-tab-controls,.stats-strip) { display: none; }
+  .toolbar-top, .lists-tab-bar { padding: 10px 12px; }
+  .toolbar-actions, .lists-tab-bar, .lists-tab-controls, .action-group,
+  .sheet-row-controls, .row-controls-left { flex-wrap: wrap; min-width: 0; }
+  .quick-tips { display: none; }
+  .lists-tabs-scroll { max-width: 100%; }
+  .workspace-container { padding: 12px 0 32px; }
+  .planner-sheet { padding: 12px 6px; }
+  .sheet-header { flex-direction: column; align-items: stretch; gap: 4px; }
+  .sheet-title-box { max-width: 100%; }
+  .sheet-week-field { min-width: 0; }
+  .todo-grid, .todo-grid thead, .todo-grid tbody { display: block; }
+  .todo-grid { border: none; }
+  .todo-grid colgroup, .todo-grid .task-column-header { display: none; }
+  .todo-grid tr { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); height: auto; }
+  .todo-grid .task-row { margin: 12px 0; border: 1px solid #94a3b8; border-radius: 6px; }
+  .todo-grid .task-row.subtask-collapsed-hidden { display: none; }
+  .todo-grid .task-cell { grid-column: 1/-1; grid-row: 1; height: auto; border: none; }
+  .task-cell-inner { height: auto; min-height: 54px; flex-wrap: wrap; padding: 4px; }
+  .task-input { font-size: 16px !important; min-height: 44px; }
+  .task-cell .row-actions { position: static; transform: none; opacity: 1; pointer-events: auto; box-shadow: none; border: 0; }
+  .todo-grid .day-cell { height: 52px; text-align: center; width: auto; }
+  .day-cell::before { content: attr(data-day-label); display: block; font: 500 12px/20px system-ui; }
+  .drag-handle { display: none; }
+  .btn, .list-tab, .row-dropdown-btn, .day-header, .day-date-input, .row-dropdown-item { min-height: 44px; }
+  .task-checkbox-btn { min-width: 36px; min-height: 36px; }
+  .sheet-footer { flex-wrap: wrap; }
+  .keys-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .modal-dialog { max-height: 90dvh; overflow-y: auto; }
+}
