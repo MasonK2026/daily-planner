@@ -45,6 +45,7 @@
         </div>
       </div>
 
+      <button id="accountBtn" type="button" class="btn">Account</button>
       <button id="mobileTools" type="button" class="btn mobile-tools" aria-expanded="false">Planner tools</button>
       <!-- Undo / Redo & Primary Actions -->
       <div class="toolbar-actions">
@@ -642,6 +643,31 @@
   <!-- Toast Notification with Quick Undo -->
   <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
 
+  <dialog id="accountDialog">
+    <form method="dialog"><button class="btn" aria-label="Close account dialog">Close</button></form>
+    <h2>Planner account</h2>
+    <p id="accountStatus" role="status"></p>
+    <section id="guestAccount">
+      <p>Create an account with this device’s planner, or sign in to open your existing planner. Your device-only lists stay available after sign-out.</p>
+      <button type="button" id="createAccount" class="btn btn-primary">Create account</button>
+      <form id="loginForm"><label for="accountKey">Account key</label>
+        <input type="password" id="accountKey" autocomplete="off" required>
+        <button class="btn">Sign in</button></form>
+    </section>
+    <section id="memberAccount" hidden>
+      <p>Use this private key to sign in on another device. Store it in your password manager. Anyone with it can open your planner.</p>
+      <button id="revealKey" class="btn">Show account key</button>
+      <input id="shownKey" aria-label="Your private account key" readonly hidden>
+      <button id="logout" class="btn">Sign out</button>
+    </section>
+    <section id="syncConflict" hidden>
+      <p>Both devices edited this planner. Choose the version to keep. The other version downloads as a JSON backup.</p>
+      <button id="useRemote" class="btn">Use online version</button>
+      <button id="useLocal" class="btn">Use this device’s version</button>
+    </section>
+  </dialog>
+  <script src="sync-config.js" defer></script>
+  <script src="accounts.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

@@ -394,7 +394,7 @@
   // =========================================================================
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = window.plannerAccounts.load(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
@@ -425,9 +425,10 @@
 
   function saveState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.plannerAccounts.save(STORAGE_KEY, state);
       flashSaveIndicator();
     } catch (err) {
+      document.getElementById('saveIndicator').textContent = 'Device storage unavailable — export a backup';
       console.error('Failed to save state to localStorage:', err);
     }
   }
@@ -1962,6 +1963,7 @@
     });
 
     input.addEventListener('keydown', (e) => {
+      if (document.getElementById('accountDialog').open) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         input.blur();
@@ -3246,6 +3248,7 @@
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', (e) => {
+      if (document.getElementById('accountDialog').open) return;
       if (e.key === 'Escape') {
         closeAllModals();
         return;
@@ -3298,6 +3301,14 @@
     });
   }
 
+  window.addEventListener('planner-account-update', () => {
+    undoStack = [];
+    redoStack = [];
+    textEditPreSnapshot = null;
+    closeAllModals();
+    loadState();
+    renderAll();
+  });
   // Initialize application
   loadState();
   bindEvents();

@@ -2132,3 +2132,11 @@ td.day-cell.day-col-blackout {
   .keys-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .modal-dialog { max-height: 90dvh; overflow-y: auto; }
 }
+#accountDialog { margin: auto; width: min(92vw, 30rem); max-height: 88dvh; padding: 1.4rem; border: 1px solid #cbd5e1; border-radius: 12px; color: #172033; }
+#accountDialog::backdrop { background: rgb(15 23 42 / 55%); }
+#accountDialog h2 { margin: .4rem 0 1rem; }
+#accountDialog p { margin: 1rem 0; line-height: 1.5; }
+#accountDialog input { width: 100%; font-size: 1rem; padding: .65rem; margin: .4rem 0; }
+#accountDialog form[method=dialog] { float: right; }
+#loginForm { margin-top: 1.25rem; }
+#accountDialog button { min-height: 44px; }
