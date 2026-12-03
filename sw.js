@@ -2,7 +2,7 @@
 const scope = self.registration.scope;
 const prefix = 'weekly-planner:' + scope + ':';
 const cacheName = prefix + 'REVISION';
-const files = ['index.html', 'app.js', 'styles.css', 'accounts.js', 'sync-config.js', 'todo-list-svgrepo-com.ico'];
+const files = ['index.html', 'app.js', 'styles.css', 'accounts.js', 'sync-config.js', 'domino.css','domino.js','community.js','about.js','assets/domino.png','assets/domino.ico','assets/brand.ttf'];
 const assets = new Set(files.map(file => new URL(file, scope).href));
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files.map(file =>

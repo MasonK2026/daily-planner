@@ -1,0 +1,497 @@
+@font-face {
+  font-family: Domino;
+  src: url('assets/brand.ttf') format('truetype');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@media screen {
+  :root {
+    --accent: #222226;
+    --face: Domino, system-ui;
+    --ink: #202025;
+    --ground: #f3f3f4;
+    --card: #fff;
+    --soft: #eeeef0;
+    --edge: #c9c9cf;
+    --muted: #55555d;
+    --on: #fff;
+    --blackout: #151518;
+    color-scheme: light;
+  }
+  :root[data-mode='dark'] {
+    --ink: #f0eff2;
+    --ground: #151518;
+    --card: #232328;
+    --soft: #303037;
+    --edge: #55555d;
+    --muted: #c2c1c7;
+    --on: #151518;
+    color-scheme: dark;
+  }
+  body {
+    --primary: var(--accent);
+    --paper-bg: var(--card);
+    --font-ui: var(--face);
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--face);
+  }
+  body
+    :is(
+      button,
+      input,
+      textarea,
+      select,
+      .btn,
+      .sheet-main-title,
+      .task-input,
+      .week-input,
+      .key-item,
+      .day-header,
+      .form-label
+    ) {
+    font-family: var(--face);
+  }
+  body
+    :is(
+      .toolbar-top,
+      .app-toolbar,
+      .lists-tab-bar,
+      .stats-strip,
+      .planner-sheet,
+      .sheet-week-field,
+      .modal-dialog,
+      .modal-header,
+      .modal-footer,
+      .drawer-header,
+      .history-drawer,
+      .history-card,
+      .row-dropdown-menu,
+      .row-actions,
+      .day-symbol-popover,
+      .settings-pane,
+      dialog,
+      #guide,
+      .task-only .task-row
+    ) {
+    background: var(--card);
+    color: var(--ink);
+    border-color: var(--edge);
+  }
+  body
+    :is(
+      .toolbar-select,
+      .btn,
+      .toolbar-top > .btn,
+      .row-dropdown-btn,
+      .action-group,
+      .list-tab,
+      .stat-pill,
+      .sheet-week-field,
+      .key-item,
+      .badge,
+      .shortcut-pin,
+      .row-dropdown-item,
+      .popover-item,
+      select,
+      input:not([type='checkbox']),
+      textarea
+    ) {
+    background: var(--soft);
+    color: var(--ink);
+    border-color: var(--edge);
+  }
+  body
+    :is(
+      .btn-primary,
+      .btn-stamp.active,
+      .list-tab.active,
+      .settings-tabs [aria-pressed='true']
+    ) {
+    background: var(--accent);
+    color: var(--on);
+    border-color: var(--accent);
+  }
+  body
+    :is(
+      .week-label,
+      .sheet-main-title,
+      .app-title,
+      .save-indicator,
+      .task-column-header,
+      .week-input,
+      .modal-title,
+      .drawer-title,
+      .task-input,
+      .toolbar-label,
+      .keys-label,
+      .toolbar-select,
+      .planner-dialog h2,
+      #guide h2,
+      .week-picker select,
+      .edit-task
+    ) {
+    color: var(--ink);
+  }
+  .toolbar-top {
+    border-bottom: 1px solid var(--edge);
+    padding-block: 12px;
+  }
+  .brand-icon {
+    background: transparent;
+  }
+  .brand-icon img {
+    width: 46px;
+    height: 46px;
+  }
+  .app-title {
+    font:
+      800 clamp(1.8rem, 4vw, 2.4rem) / 0.95 Domino,
+      sans-serif;
+    letter-spacing: -0.085em;
+    transform: rotate(-3deg);
+  }
+  .sheet-header {
+    border-color: var(--accent);
+  }
+  .sheet-main-title {
+    font-weight: 700;
+    letter-spacing: -0.06em;
+  }
+  body .todo-grid {
+    background: var(--card);
+    --grid-border-inner: var(--edge);
+    --grid-border-outer: var(--edge);
+  }
+  body
+    .todo-grid
+    :is(.day-header:not(.day-col-blackout), .task-column-header, .day-subcell) {
+    background: var(--soft);
+    color: var(--ink);
+  }
+  body .todo-grid :is(.task-cell, .day-cell) {
+    color: var(--ink);
+  }
+  body .todo-grid .task-input {
+    background: transparent;
+  }
+  body .todo-grid .day-col-blackout,
+  body .task-blackout-bar,
+  body .todo-grid .row-completed .task-cell {
+    background: var(--blackout) !important;
+    color: #fff !important;
+  }
+  body .settings-pane[hidden],
+  body #passwordOptions[hidden],
+  body #phoneForm[hidden] {
+    display: none;
+  }
+  body .settings-pane {
+    display: grid;
+    gap: 0.8rem;
+    padding: 14px 0;
+  }
+  .settings-pane label,
+  #phoneForm label,
+  #editProfile label {
+    display: block;
+  }
+  .settings-pane label > select {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 9px;
+    border-radius: 9px;
+  }
+  .settings-pane label > input:not([type='checkbox']),
+  .settings-pane textarea {
+    display: block;
+    width: 100%;
+    padding: 9px;
+    border-radius: 7px;
+  }
+  .settings-pane footer {
+    margin: 0;
+  }
+  #preferencesDialog,
+  #socialDialog,
+  #publicProfile,
+  #accountDialog {
+    width: min(520px, 94vw);
+    max-height: 87dvh;
+    overflow: auto;
+    background: var(--card);
+    color: var(--ink);
+    padding: 22px;
+  }
+  .panel-head,
+  .rank-band,
+  .card-top,
+  .social-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .settings-tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--edge);
+    padding: 12px 0;
+  }
+  .settings-tabs button {
+    border: 0;
+    border-radius: 10px;
+    padding: 8px;
+    background: var(--soft);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  body #mobileTools {
+    position: fixed;
+    bottom: 18px;
+    left: 16px;
+    z-index: 400;
+    border-radius: 24px;
+    background: var(--accent);
+    color: var(--on);
+    box-shadow: 0 5px 18px #0003;
+    padding: 10px 16px;
+  }
+  body #toolShelf:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    z-index: 401;
+    bottom: 76px;
+    left: 16px;
+    width: min(300px, calc(100vw - 32px));
+    max-height: 74dvh;
+    overflow: auto;
+    padding: 12px;
+    gap: 6px;
+    border: 1px solid var(--edge);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 18px;
+    box-shadow: 0 10px 30px #0003;
+  }
+  #toolShelf header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  body #toolShelf details,
+  body #toolShelf summary {
+    background: var(--soft);
+    color: var(--ink);
+    border-color: var(--edge);
+  }
+  .profile-card,
+  .chat-message,
+  .social-group {
+    border: 1px solid var(--edge);
+    border-radius: 14px;
+    padding: 12px;
+    margin: 7px 0;
+  }
+  .profile-card p,
+  .chat-message p {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  .avatar,
+  .material-badge {
+    display: inline-grid;
+    place-items: center;
+    border-radius: 28%;
+    width: 44px;
+    height: 44px;
+    background: var(--soft);
+    font-size: 22px;
+  }
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+  .card-top,
+  .rank-band {
+    justify-content: flex-start;
+  }
+  .material-badge {
+    background:
+      linear-gradient(135deg, #fff8, transparent 45%, #0003), var(--material);
+    color: #151518;
+    clip-path: polygon(
+      25% 4%,
+      75% 4%,
+      100% 44%,
+      80% 82%,
+      50% 100%,
+      20% 82%,
+      0 44%
+    );
+  }
+  progress {
+    accent-color: var(--accent);
+    width: 100%;
+  }
+  .social-group :is(select, input, textarea),
+  #socialContent > input {
+    padding: 8px;
+    max-width: 100%;
+  }
+  .social-line {
+    flex-wrap: wrap;
+    margin: 7px 0;
+  }
+  .social-group form {
+    display: grid;
+    gap: 8px;
+  }
+  .chat-message small,
+  #phoneHint {
+    color: var(--muted);
+  }
+  .chat-message img {
+    max-width: 180px;
+    max-height: 160px;
+  }
+  .messages {
+    max-height: 38dvh;
+    overflow: auto;
+  }
+  .rank-toast {
+    position: fixed;
+    top: 20%;
+    left: 50%;
+    translate: -50% 0;
+    background: var(--accent);
+    color: var(--on);
+    padding: 14px 22px;
+    border-radius: 24px;
+    z-index: 800;
+    animation: pop-in 0.4s ease-out;
+  }
+  .remote-cursor {
+    position: fixed;
+    z-index: 390;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    gap: 3px;
+    background: var(--cursor);
+    color: white;
+    padding: 3px 6px;
+    border-radius: 2px 12px 12px 12px;
+    transition:
+      left 0.08s linear,
+      top 0.08s linear;
+  }
+  .remote-cursor img {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+  }
+  body .btn:active,
+  .settings-tabs button:active {
+    transform: scale(0.96);
+  }
+  body .row-completed .task-checkbox-btn {
+    animation: pop-in 0.32s ease-out;
+  }
+  @keyframes pop-in {
+    0% {
+      scale: 0.78;
+    }
+    70% {
+      scale: 1.13;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+  [data-motion='off'] *,
+  [data-motion='off'] *::before,
+  [data-motion='off'] *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+@media screen and (min-width: 701px) {
+  body #toolShelf:not([hidden]) {
+    top: 16px;
+    bottom: 76px;
+    max-height: none;
+    width: min(280px, 25vw);
+    box-shadow: 8px 8px 36px #0002;
+    animation: drawer-in 0.22s ease-out;
+  }
+  #toolShelf header {
+    min-height: 44px;
+    padding: 3px 6px 10px;
+  }
+  @keyframes drawer-in {
+    from {
+      opacity: 0.4;
+      transform: translateX(-20px);
+    }
+  }
+}
+@media screen {
+  [data-mode='dark'] .task-row.highlight-green {
+    --tint: #184332;
+  }
+  [data-mode='dark'] .task-row.highlight-yellow {
+    --tint: #4d441e;
+  }
+  [data-mode='dark'] .task-row.highlight-orange {
+    --tint: #533321;
+  }
+  [data-mode='dark']
+    .task-row:is(.highlight-green, .highlight-yellow, .highlight-orange)
+    :is(.task-cell, .day-cell:not(.day-col-blackout)) {
+    background: var(--tint);
+  }
+  [data-mode='dark']
+    :is(
+      .form-input,
+      .form-textarea,
+      .modal-task-preview,
+      .modal-info-box,
+      .key-text,
+      .modal-desc,
+      .modal-note,
+      .drawer-filters,
+      .drawer-filter-row,
+      .row-dropdown-item,
+      .form-label,
+      .shortcut-hint,
+      .stat-pill
+    ) {
+    color: var(--ink);
+    background-color: var(--soft);
+  }
+  #phoneForm small {
+    display: block;
+    margin-top: 8px;
+  }
+  #socialStatus:empty,
+  #profileStatus:empty,
+  #replyNote:empty {
+    display: none;
+  }
+}

@@ -1,6 +1,6 @@
-# Weekly Running Planner
+# domino
 
-Plan a week on a printable sheet. Create lists, mark individual days, group subtasks, and track notes, habits, and deferred tasks. On phones the sheet becomes a stack of task cards. Tap **Planner tools** for filters, week settings, backups, and printing.
+Plan a week on a printable sheet. Create lists, mark individual days, group subtasks, and track notes, habits, and deferred tasks. On phones the sheet becomes a stack of task cards. Open the floating **Planner Tools** menu for filters, backups, and printing. The date picker is in the sheet header.
 
 Lists save in the current browser. To move an existing planner to another device or URL, export a JSON backup from the old planner and import it in the new one. After the first online visit finishes caching, the published planner can reopen offline.
 
@@ -39,4 +39,38 @@ Deploy the current `sync-service` worker to the same Cloudflare account, worker 
 
 The guided tour highlights the live sheet, day marks and task actions. Choose a planning style to set desktop spacing and row shortcuts. Preferences can replay the tour or change spacing, and the stars in Actions customize shortcuts. Export and sync include tour status, spacing and shortcuts.
 
-Use **Preferences → Show task rows only** for a list that grows as you add tasks. The setting travels with your backup and account. Switch it off to return to the full sheet. Choose a week in the sheet header, or use **Specific week** to pick a calendar start date. Planner Tools groups list management, marks and filters, history and backups, and sheet commands. The optional tour demonstrates these controls and provides a temporary practice task.
+Use **Settings → Planner → Show task rows only** for a list that grows as you add tasks. The setting travels with your backup and account. Switch it off to return to the full sheet. Choose a week in the sheet header, or use **Specific week** to pick a calendar start date. Planner Tools groups list management, marks and filters, history and backups, and sheet commands. The optional tour demonstrates these controls and provides a temporary practice task.
+
+## domino deployment
+
+GitHub Pages serves the offline planner. **Settings** controls mode, accent, font, sounds, motion, rank display, planner layout, and the profile. Each distinct named task completed while gamification is enabled earns 5 XP. Every 50 XP unlocks another material rank through Mythic. Changing a task back and forth doesn't mint additional awards. Edit `about.js` to provide the creator name, image URL, bio, email, Cash App and Ko-fi links.
+
+### Activate collaboration on the existing Worker
+
+Deploy this revision to the **existing** Cloudflare account and Worker. Keep the existing ACCOUNTS binding and migration history. Migration v2 adds the COMMUNITY SQLite Durable Object. The Pages sync URL stays the same.
+
+```sh
+git pull --ff-only
+cd sync-service
+npx wrangler@4 login
+npx wrangler@4 deploy --var ALLOWED_ORIGIN:https://masonk2026.github.io
+```
+
+Signed-in users publish a profile link from **Settings → Profile**. Opening the link allows another signed-in user to send a friend request. Accept it in **People & chat**. Under **Shared lists**, invite a friend to the current list. They can accept from the list panel or the invitation in their DM. Shared edits and presence use a WebSocket backed by membership checks and short-lived connection tickets. List edits use revision checks and a three-way merge. Independent fields merge, and the most recently accepted edit takes priority for simultaneous edits to the same field. Public profile links expose the published card only. Account keys are private credentials.
+
+List chat and DMs support replies, HTTPS GIF links, emoji reactions, typing indicators and read receipts. Shared habits support both users checking in or daily/weekly UTC summaries delivered to the friend's DM via Durable Object alarms. Use the check-in control in **Shared habits** or mark the linked habit complete on the planner. Settings, tour status and the personal profile travel in planner backups. Conversations and membership live on the Worker.
+
+### Optional phone sign-in
+
+The app offers phone sign-in first and username/password or existing account keys as alternatives. SMS requires a separate Firebase Authentication / Google Identity Platform project. The deployed Worker returns only public web configuration to the client. It verifies the phone sign-in token against that configured project before opening the associated planner. A phone login creates its own identity on first use.
+
+1. Create or select a Firebase project, register a web app and enable the **Phone** sign-in provider. Add your exact GitHub Pages hostname (for example `masonk2026.github.io`) under authorized domains. Allow only the SMS destination regions you need. For development use Firebase's fictional test numbers and codes.
+2. Review pricing before enabling Google billing. Identity Platform lists the first ten SMS/day as unbilled. Firebase requires billing to send real SMS. Additional texts have destination-specific prices. There is no unlimited-free SMS assumption in domino. See [pricing](https://cloud.google.com/identity-platform/pricing) and [phone auth limits](https://firebase.google.com/docs/auth/limits).
+3. From the deployed worker directory set the Firebase web API key and project ID using Wrangler's prompts. Both values are web-client configuration; do not enter a service-account private key.
+
+```sh
+npx wrangler@4 secret put FIREBASE_API_KEY
+npx wrangler@4 secret put FIREBASE_PROJECT_ID
+```
+
+The enabled flow shows reCAPTCHA before sending a text. To use SMS at no cost with certainty during testing, use the configured Firebase fictional numbers. If production must have a hard zero-cost guarantee, leave production SMS disabled until the provider confirms a hard cap for your account. Use the username sign-in path in the meantime.

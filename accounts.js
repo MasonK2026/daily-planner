@@ -21,6 +21,8 @@
     $('accountBtn').textContent = account ? (account.dirty ? 'Account · pending' : 'Account · synced') : 'Account';
     if (conflict) $('accountBtn').textContent = 'Resolve sync';
     $('passwordForm').hidden = !!account?.username || passwordSupport === false;
+    $('passwordOptions').hidden = $('passwordForm').hidden;
+    $('phoneForm').hidden = !!account;
     $('passwordLogin').hidden = !!account;
     $('passwordRegister').textContent = account ? 'Add username to this account' : 'Create account';
     $('guestAccount').hidden = !!account;
@@ -29,6 +31,8 @@
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(sync, 800); }
   window.plannerAccounts = {
+    session: () => account?.key || '',
+    async enter(key) { const online=await api('GET',key);persist({...online,key,dirty:false});refreshPlanner();status('Signed in.'); },
     load(key) { return account ? JSON.stringify(account.data) : localStorage.getItem(key); },
     save(key, data) {
       if (!account) { localStorage.setItem(key, JSON.stringify(data)); return; }

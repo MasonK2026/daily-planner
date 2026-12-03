@@ -29,6 +29,7 @@ jobs:
           mkdir public
           cp index.html app.js accounts.js sync-config.js styles.css sw.js *.ico .nojekyll public/
           node -e 'if (process.env.SYNC_URL) require("fs").writeFileSync("public/sync-config.js", "window.PLANNER_SYNC_URL = " + JSON.stringify(new URL(process.env.SYNC_URL).origin) + ";")'
+          cp -r assets about.js domino.js community.js domino.css public/
           sed -i "s/REVISION/$GITHUB_SHA/" public/sw.js
       - uses: actions/upload-pages-artifact@v3
         with:

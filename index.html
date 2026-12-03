@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" href="./todo-list-svgrepo-com.ico">
+  <link rel="icon" href="./assets/domino.ico">
   <meta name="theme-color" content="#111827">
-  <title>TO DO LIST — Interactive Weekly Planner</title>
+  <title>domino · weekly planner</title>
   <!-- Google Fonts for faithful condensed typography matching To Do List.png -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css" /><link rel="stylesheet" href="domino.css">
 </head>
 <body>
   <!-- Floating Button to Restore Collapsed Top Menu (Only visible when top menu is collapsed) -->
@@ -29,23 +29,18 @@
     <div class="toolbar-top">
       <div class="brand-group">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-            <line x1="16" y1="2" x2="16" y2="6"></line>
-            <line x1="8" y1="2" x2="8" y2="6"></line>
-            <line x1="3" y1="10" x2="21" y2="10"></line>
-            <path d="M9 16l2 2 4-4"></path>
-          </svg>
+          <img src="assets/domino.png" alt="" width="44" height="44">
         </div>
         <div>
-          <h1 class="app-title">Daily Planner</h1>
+          <h1 class="app-title">domino</h1>
           <span class="save-indicator" id="saveIndicator" title="All changes automatically saved to browser storage">
             <span class="save-dot"></span> Saved
           </span>
         </div>
       </div>
 
-      <button id="preferencesBtn" type="button" class="btn">Preferences</button>
+      <button id="preferencesBtn" type="button" class="btn">Settings</button>
+      <button id="communityBtn" class="btn" type="button">People &amp; chat</button>
       <button id="accountBtn" type="button" class="btn">Account</button>
       <button id="mobileTools" type="button" class="btn mobile-tools" aria-expanded="false" aria-controls="toolShelf">Planner Tools</button>
       <!-- Undo / Redo & Primary Actions -->
@@ -117,7 +112,7 @@
       </div>
     </div>
 
-    <section id="toolShelf" hidden aria-label="Planner Tools"></section>
+    <aside id="toolShelf" hidden aria-label="Planner Tools"><header><strong>Planner Tools</strong><button id="toolsClose" class="btn" aria-label="Close tools">×</button></header></aside>
     <!-- Multiple To-Do Lists Tab Bar & Week Range Helpers -->
     <div class="lists-tab-bar" role="navigation" aria-label="To-Do Lists">
       <div class="lists-tabs-scroll" id="listsTabContainer" role="tablist">
@@ -620,23 +615,46 @@
       <option value="simple">Simple task list</option><option value="habits">Daily routines</option><option value="projects">Project planning</option></select></label>
     <footer><button id="guideSkip" class="btn">Skip tour</button><button id="guideBack" class="btn">Back</button><button id="guideNext" class="btn btn-primary">Next</button></footer>
   </aside>
-  <dialog id="preferencesDialog" class="planner-dialog"><h2>Planner preferences</h2>
-    <p>Choose how much space each desktop row uses. Pin individual shortcuts from any row’s Actions menu.</p>
+  <dialog id="preferencesDialog" class="planner-dialog"><header class="panel-head"><h2>Settings</h2><button id="closePrefs" class="btn">Done</button></header>
+    <nav class="settings-tabs" aria-label="Settings sections">
+      <button data-pane="appearance">Appearance</button><button data-pane="planner">Planner</button><button data-pane="profile">Profile</button><button data-pane="about">About</button>
+    </nav>
+    <section id="appearancePane" class="settings-pane">
+      <label>Color mode<select id="colorMode"><option value="light">Light</option><option value="dark">Dark</option><option value="system">Use device setting</option></select></label>
+      <label>Accent<select id="accent"><option value="mono">Black &amp; white</option><option value="violet">Violet</option><option value="jade">Jade</option><option value="blue">Ocean</option><option value="rose">Rose</option><option value="amber">Amber</option></select></label>
+      <label>Font<select id="uiFont"><option value="rounded">Bricolage Grotesque</option><option value="sans">System sans</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
+      <label><input id="sound" type="checkbox"> Interface and conversation sounds</label>
+      <label><input id="motion" type="checkbox"> Playful animations</label>
+      <label><input id="game" type="checkbox"> Earn XP and show rank badges</label>
+    </section>
+    <section id="plannerPane" class="settings-pane" hidden><p>Choose how much space each desktop row uses. Pin individual shortcuts from any row’s Actions menu.</p>
     <label class="view-choice"><input id="taskOnly" type="checkbox"> Show task rows only</label><p>Start with one row and add tasks as you need them. Turn this off for the full weekly sheet.</p><label>Row spacing <select id="spacing"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
-    <footer><button id="replayTour" class="btn">Walk through planner</button><button id="closePrefs" class="btn btn-primary">Done</button></footer>
+    <button id="replayTour" class="btn">Walk through planner</button></section>
+    <section id="profilePane" class="settings-pane" hidden><div id="myCard"></div><form id="editProfile">
+      <label>Display name<input id="displayName" required maxlength="60"></label><label>Profile picture<input id="photoFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label>Bio · up to 250 words<textarea id="bio" rows="3" maxlength="8000"></textarea></label><button class="btn">Save profile</button></form>
+      <button id="shareProfile" class="btn">Publish &amp; copy profile link</button><p id="profileStatus" role="status"></p></section>
+    <section id="aboutPane" class="settings-pane" hidden><h3>About domino</h3><div id="creatorCard"></div></section>
   </dialog>
+  <dialog id="socialDialog" class="planner-dialog"><header class="panel-head"><h2>People &amp; chat</h2><button class="btn" onclick="this.closest('dialog').close()">Close</button></header>
+    <nav class="settings-tabs"><button id="peopleTab">People</button><button id="roomsTab">Shared lists</button><button id="habitsTab">Shared habits</button></nav>
+    <p id="socialStatus" role="status"></p><section id="socialContent"></section></dialog>
+  <dialog id="publicProfile" class="planner-dialog"><form method="dialog"><button class="btn">Close</button></form><div id="publicCard"></div><button id="befriend" class="btn">Add friend</button><p id="publicStatus"></p></dialog>
+  <div id="liveCursors" aria-hidden="true"></div>
   <dialog id="accountDialog">
     <form method="dialog"><button class="btn" aria-label="Close account dialog">Close</button></form>
     <h2>Planner account</h2>
     <p id="accountStatus" role="status"></p>
-    <form id="passwordForm">
+    <form id="phoneForm"><label>Mobile number (with country code)<input id="phoneNumber" type="tel" autocomplete="tel" placeholder="+1…" required></label><div id="recaptcha"></div>
+    <label id="codeLabel" hidden>SMS code<input id="smsCode" autocomplete="one-time-code" inputmode="numeric"></label><button id="phoneSubmit" class="btn btn-primary">Send code</button><small id="phoneHint"></small></form>
+    <details id="passwordOptions"><summary>Use a username and password</summary><form id="passwordForm">
       <label>Username<input id="username" autocomplete="username" required pattern="[a-zA-Z0-9_\-]{3,32}" minlength="3" maxlength="32"></label>
       <label>Password<input id="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
       <small>Use 3–32 letters, numbers, underscores or hyphens for your username and at least 12 characters for your password.</small>
       <div><button id="passwordLogin" class="btn btn-primary">Sign in</button>
       <button id="passwordRegister" class="btn">Register username</button></div>
     </form>
-    <section id="guestAccount"><details><summary>Use an account key</summary>
+    </details><section id="guestAccount"><details><summary>Use an account key</summary>
       <p>Create an account with this device’s planner, or sign in to open your existing planner. Your device-only lists stay available after sign-out.</p>
       <button type="button" id="createAccount" class="btn btn-primary">Create account</button>
       <form id="loginForm"><label for="accountKey">Account key</label>
@@ -658,5 +676,8 @@
   <script src="sync-config.js" defer></script>
   <script src="accounts.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="about.js" defer></script>
+  <script src="domino.js" defer></script>
+  <script src="community.js" defer></script>
 </body>
 </html>

@@ -2,6 +2,30 @@
   "name": "weekly-planner-sync",
   "main": "worker.js",
   "compatibility_date": "2025-09-01",
-  "durable_objects": {"bindings": [{"name": "ACCOUNTS", "class_name": "PlannerAccount"}]},
-  "migrations": [{"tag": "v1", "new_sqlite_classes": ["PlannerAccount"]}]
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ACCOUNTS",
+        "class_name": "PlannerAccount"
+      },
+      {
+        "name": "COMMUNITY",
+        "class_name": "Community"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PlannerAccount"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "Community"
+      ]
+    }
+  ]
 }

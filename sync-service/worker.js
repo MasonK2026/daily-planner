@@ -1,3 +1,4 @@
+export {Community} from './community.js';
 import { DurableObject } from 'cloudflare:workers';
 
 const limit = 1500000;
@@ -42,6 +43,15 @@ export class PlannerAccount extends DurableObject {
     });
   }
 
+  exists() { return Boolean(this.sql.exec('SELECT 1 FROM planner LIMIT 1').toArray().length); }
+  async phoneAccount(candidate) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const key=await this.ctx.storage.get('phoneKey');
+      if(key) return key;
+      await this.ctx.storage.put('phoneKey',candidate);
+      return candidate;
+    });
+  }
   read() {
     const [row] = this.sql.exec('SELECT revision, data FROM planner WHERE id=1').toArray();
     return row && {revision: row.revision, data: JSON.parse(row.data)};
@@ -65,6 +75,9 @@ export default {
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
       'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS', 'Cache-Control': 'no-store'
     };
+    if (new URL(request.url).pathname === '/live' && request.headers.get('Upgrade')?.toLowerCase()==='websocket') {
+      return env.COMMUNITY.get(env.COMMUNITY.idFromName('social')).fetch(request);
+    }
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers});
     let response;
     try { response = await handle(request, env); }
@@ -76,6 +89,43 @@ export default {
 
 async function handle(request, env) {
   const path = new URL(request.url).pathname;
+  const social = env.COMMUNITY.get(env.COMMUNITY.idFromName('social'));
+  if (path === '/capabilities') return respond({social:true, firebase: env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID ?
+    {apiKey:env.FIREBASE_API_KEY,projectId:env.FIREBASE_PROJECT_ID,authDomain:env.FIREBASE_PROJECT_ID+'.firebaseapp.com'} : null});
+  if (path === '/profile' && request.method === 'GET') {
+    const profile=await social.profile(new URL(request.url).searchParams.get('id')||'');
+    return respond(profile||{},profile?200:404);
+  }
+  if (path==='/phone' && request.method==='POST') {
+    if(!env.FIREBASE_API_KEY || !env.FIREBASE_PROJECT_ID) return respond({},503);
+    const {token,data}=await request.json();
+    if(typeof token!=='string'||!Array.isArray(data?.lists)||JSON.stringify(data).length>limit) return respond({},400);
+    const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(env.FIREBASE_API_KEY),{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
+    if(!response.ok)return respond({},401);
+    const user=(await response.json()).users?.[0];
+    // accounts:lookup has verified this ID token. Bind only a recent phone-provider sign-in.
+    const payload=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+    const claims=JSON.parse(atob(payload));
+    if(!user?.phoneNumber || !user.localId || user.disabled ||
+      claims.aud!==env.FIREBASE_PROJECT_ID || claims.firebase?.sign_in_provider!=='phone' ||
+      claims.sub!==user.localId || Date.now()/1000-claims.auth_time>600) return respond({},401);
+    const record=env.ACCOUNTS.get(env.ACCOUNTS.idFromName('phone:'+env.FIREBASE_PROJECT_ID+':'+user.localId));
+    const key=await record.phoneAccount(crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-',''));
+    const account=await accountFor(env,key);
+    if(!(await account.exists())) await account.write(0,data,true);
+    return respond({key});
+  }
+  if (path==='/social' && request.method==='POST') {
+    const key=request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+    if(!key || !(await (await accountFor(env,key)).exists()))return respond({},401);
+    const raw=await request.text();if(raw.length>limit)return respond({},413);
+    const body=JSON.parse(raw);
+    const identity=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)))).join('.');
+    const result=await social.command(identity,body);
+    if(result.ok && body.op==='habit') await social.schedule();
+    return respond(result.ok?result.value:{error:result.error},result.status||200);
+  }
   if (path === '/auth') {
     if (request.method === 'GET') return respond({passwords:true});
     if (request.method !== 'POST') return respond({}, 405);
@@ -120,4 +170,9 @@ async function handle(request, env) {
       !Array.isArray(body.data.lists) || !Array.isArray(body.data.history)) return respond({}, 400);
   const status = await account.write(body.revision, body.data, create);
   return respond(status === 200 ? {revision: body.revision + 1, ...(create && {key})} : {}, status);
+}
+
+async function accountFor(env,key) {
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+  return env.ACCOUNTS.get(env.ACCOUNTS.idFromName(Array.from(new Uint8Array(hash)).join('.')));
 }

@@ -404,7 +404,8 @@
             activeListId: parsed.activeListId || parsed.lists[0].id,
             topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
             onboarding: ['completed', 'skipped'].includes(parsed.onboarding) ? parsed.onboarding : 'new',
-            taskOnly: parsed.taskOnly === true,
+            domino: parsed.domino || {},
+          taskOnly: parsed.taskOnly === true,
           plannerStyle: ['compact', 'comfortable'].includes(parsed.plannerStyle) ? parsed.plannerStyle : 'comfortable',
             overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
             lists: parsed.lists,
@@ -419,7 +420,7 @@
     }
 
     // Default initial list is titled "TO DO LIST" so the main sheet header reads "TO DO LIST"
-    const defaultList = createNewListObject('TO DO LIST', '', '#2563eb');
+    const defaultList = createNewListObject('TO DO LIST', '', '#222226');
     state = {
       onboarding: 'new',
       activeListId: defaultList.id,
@@ -434,6 +435,7 @@
     try {
       window.plannerAccounts.save(STORAGE_KEY, state);
       flashSaveIndicator();
+      window.dispatchEvent(new Event("domino-save"));
     } catch (err) {
       document.getElementById('saveIndicator').textContent = 'Device storage unavailable — export a backup';
       console.error('Failed to save state to localStorage:', err);
@@ -835,6 +837,8 @@
       const taskLabel = (row.text || row.completedText || 'Task').trim() || 'Task';
       pushUndoSnapshot(`Complete "${taskLabel}"`);
 
+      if(row.habit)window.dispatchEvent(new CustomEvent('domino-habit',{detail:row.id}));
+      if (row.text.trim()) window.dominoReward?.(list.id, row.id);
       completeRow(row, list);
 
       ensureEnoughRows(list);
@@ -992,6 +996,7 @@
     );
 
     row.days[dayIndex] = nextSym;
+    if(row.habit && nextSym==='X') window.dispatchEvent(new CustomEvent('domino-habit',{detail:row.id}));
 
     ensureEnoughRows(list);
     saveState();
@@ -1740,6 +1745,7 @@
     renderHistoryDrawer();
     updateUndoRedoButtons();
     applySinglePagePrintMetricsToActiveSheet();
+    window.dispatchEvent(new Event("domino-render"));
   }
 
   function renderListTabs() {
@@ -2291,6 +2297,8 @@
         closeAllRowDropdowns();
         setRowHighlight(row.id, c.key);
       });
+      item.dataset.digit = c.key ? String(colorMenu.children.length + 1) : '0';
+      item.querySelector('kbd').textContent = item.dataset.digit;
       colorMenu.appendChild(item);
     });
 
@@ -2432,7 +2440,7 @@
     hint.className = 'shortcut-hint';
     hint.textContent = 'Drag an action onto the row toolbar, or tap ☆ to pin.';
     actMenu.appendChild(hint);
-    actionDefinitions.forEach((act) => {
+    actionDefinitions.forEach((act, i) => {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = `row-dropdown-item ${act.cls} ${act.active ? 'active' : ''}`;
@@ -2449,6 +2457,10 @@
         closeAllRowDropdowns();
         act.handler();
       });
+      item.dataset.digit = String(i);
+      let digit = item.querySelector('kbd');
+      if (!digit) { digit = document.createElement('kbd'); item.appendChild(digit); }
+      digit.textContent = String(i);
       const key = act.cls.split(' ')[0];
       item.draggable = true;
       item.addEventListener('dragstart', event => {
@@ -2490,7 +2502,7 @@
           closeAllRowDropdowns();
           act.handler();
         };
-        actions.insertBefore(shortcut, colorDropdown);
+        actions.appendChild(shortcut);
       }
     });
 
@@ -2506,7 +2518,7 @@
 
     actDropdown.appendChild(actBtn);
     actDropdown.appendChild(actMenu);
-    actions.appendChild(actDropdown);
+    actions.insertBefore(actDropdown, actions.querySelector(".overlay-shortcut"));
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'row-dropdown-btn edit-task';
@@ -3017,6 +3029,7 @@
           activeListId: selected.id,
           topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
           onboarding: ['completed', 'skipped'].includes(parsed.onboarding) ? parsed.onboarding : 'new',
+          domino: parsed.domino || {},
           taskOnly: parsed.taskOnly === true,
           plannerStyle: ['compact', 'comfortable'].includes(parsed.plannerStyle) ? parsed.plannerStyle : 'comfortable',
           overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
@@ -3511,7 +3524,7 @@
   const toolsButton = document.getElementById('mobileTools');
   let practicedWeek = false;
   const steps = [
-    ['#preferencesBtn','Choose your layout','Simple task list shows only your tasks. Daily routines and project planning use the weekly sheet. Change your layout anytime in Preferences.'],
+    ['#preferencesBtn','Choose your layout','Simple task list shows only your tasks. Daily routines and project planning use the weekly sheet. Change your layout anytime in Settings → Planner.'],
     ['#mobileTools','Open Planner Tools','Follow the ghost pointer and open Planner Tools. This is where you manage lists, marks, backups and printing.'],
     ['#weekMode','Choose a week on the sheet','Open Choose week and select Specific week. This practice selection leaves your dates in place. Outside the tour, pick a start date on the calendar and press Apply.'],
     ['#practiceName','Write a practice task','Type a task in the highlighted practice row. This example disappears when the tour ends.'],
@@ -3651,6 +3664,33 @@
     renderAll();
     restoreGuide();
   });
+  window.dominoPlanner = {
+    settings() { return state.domino ||= {}; }, save:saveState, list:getActiveList, lists:()=>state.lists,
+    applyList(room, incoming, activate=false) {
+      let list = state.lists.find(l=>l.sharedRoom===room);
+      const focused=document.activeElement?.closest('.task-input');
+      const rowId=focused?.closest('tr')?.dataset.rowId, pos=focused?.selectionStart;
+      if (!list) { list=createNewListObject(incoming.name); state.lists.push(list); }
+      const localId=list.id;
+      undoStack=[];redoStack=[];
+      Object.assign(list,structuredClone(incoming),{id:localId,sharedRoom:room});
+      normalizeListSchema(list);
+      if(activate)state.activeListId=localId;
+      saveState(); renderAll();
+      if(rowId && !activate) {
+        const field=document.querySelector(`tr[data-row-id="${CSS.escape(rowId)}"] .task-input`);
+        if(field){field.focus({preventScroll:true});field.setSelectionRange(pos,pos);}
+      }
+    }
+  };
+  document.addEventListener('keydown',event=>{
+    if(event.ctrlKey||event.altKey||event.metaKey||!/^\d$/.test(event.key))return;
+    const menu=document.querySelector('.row-dropdown.open');
+    const item=menu?.querySelector(`[data-digit="${event.key}"]`);
+    if(item){event.preventDefault();event.stopImmediatePropagation();item.click();}
+    const pop=document.getElementById('daySymbolPopover');
+    if(!pop.hidden && +event.key<5){event.preventDefault();event.stopImmediatePropagation();pop.querySelectorAll('button')[(+event.key+4)%5].click();}
+  },true);
   // Initialize application
   renderAll();
   restoreGuide();
