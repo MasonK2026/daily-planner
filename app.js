@@ -246,7 +246,6 @@
       color: color || '#2563eb',
       weekLabel: weekLabel || '',
       weekStartDate: '',
-      blackoutCompletionApplied: true,
       dayLetters: [...DEFAULT_DAY_LETTERS],
       dayNames: [...DEFAULT_DAY_NAMES],
       dayDates: ['', '', '', '', '', '', ''],
@@ -407,7 +406,6 @@
             history: Array.isArray(parsed.history) ? parsed.history : []
           };
           state.lists.forEach((l) => normalizeListSchema(l));
-          applyExistingBlackouts();
           return;
         }
       }
@@ -631,31 +629,14 @@
   // =========================================================================
   // CHECK OFF A DAY COLUMN -> MARK ENTIRE COLUMN AS BLACK
   // =========================================================================
-  function completeDayTasks(list, index) {
-    const date = getListSevenIsoDates(list)[index];
-    let count = 0;
-    for (const row of list.rows) {
-      if (row.completed) continue;
-      const mark = row.days?.[index];
-      const dated = Boolean(row.deferredDate);
-      if (dated ? row.deferredDate !== date : !['•', '>', 'X'].includes(mark)) continue;
-      row.days[index] = 'X';
-      const remaining = [...row.days, ...Object.values(row.outsideWeekMarks || {})]
-        .some(symbol => symbol === '•' || symbol === '>');
-      if (!row.habit && (dated || !remaining)) completeRow(row, list);
-      count++;
-    }
-    return count;
-  }
-
-  function applyExistingBlackouts() {
-    for (const list of state.lists) {
-      if (list.blackoutCompletionApplied) continue;
-      list.checkedDays.forEach((checked, index) => {
-        if (checked) completeDayTasks(list, index);
-      });
-      list.blackoutCompletionApplied = true;
-    }
+  // Day completion is a reversible overlay. Keep editable marks and row completion independent.
+  function displayedDayMark(row, list, index) {
+    const mark = row.days?.[index] || '';
+    if (!list.checkedDays?.[index] || row.completed) return mark;
+    const due = row.deferredDate
+      ? row.deferredDate === getListSevenIsoDates(list)[index]
+      : ['•', '>'].includes(mark);
+    return due ? 'X' : mark;
   }
 
   function toggleDayColumnChecked(dayIndex) {
@@ -675,14 +656,12 @@
     );
 
     list.checkedDays[dayIndex] = nextChecked;
-    const count = nextChecked ? completeDayTasks(list, dayIndex) : 0;
-    ensureEnoughRows(list);
     saveState();
     renderAll();
 
     showToast(
       nextChecked
-        ? `Checked off ${dayName} (${dayLetter}) — ${count} task occurrence(s) checked off`
+        ? `Checked off ${dayName} (${dayLetter}) — day marked complete`
         : `Unchecked ${dayName} (${dayLetter}) column`,
       true
     );
@@ -1232,10 +1211,10 @@
     return marks;
   }
 
-  function lastDueDate(row, marks) {
+  function lastDueDate(row, marks, checkedDates) {
     if (row.completed || row.habit) return '';
-    if (row.deferredDate) return row.deferredDate === 'unknown' ? '' : row.deferredDate;
-    return Object.keys(marks).filter(date => ['•', '>'].includes(marks[date])).sort().pop() || '';
+    if (row.deferredDate) return row.deferredDate === 'unknown' || checkedDates.has(row.deferredDate) ? '' : row.deferredDate;
+    return Object.keys(marks).filter(date => !checkedDates.has(date) && ['•', '>'].includes(marks[date])).sort().pop() || '';
   }
 
   function applySevenDayRangeFromStartDate(startDateObj, choices = null) {
@@ -1243,9 +1222,10 @@
     if (!list || !startDateObj || isNaN(startDateObj.getTime())) return;
     const range = computeSevenDayRange(startDateObj);
     const oldDates = getListSevenIsoDates(list);
+    const checkedDates = new Set([...(list.outsideWeekChecks || []), ...oldDates.filter((_, i) => list.checkedDays[i])]);
     const rows = list.rows.map(row => {
       const marks = calendarMarks(row, oldDates);
-      return {row, marks, due: lastDueDate(row, marks)};
+      return {row, marks, due: lastDueDate(row, marks, checkedDates)};
     });
     const overdue = rows.filter(({due}) => due && due < range.weekStartDate);
     if (overdue.some(({row}) => !choices?.has(row.id))) {
@@ -1278,11 +1258,11 @@
 
     pushUndoSnapshot('Change week to ' + range.weekLabel);
     const deleted = new Set();
-    const oldChecks = list.checkedDays || [];
     Object.assign(list, {
       weekStartDate: range.weekStartDate, weekLabel: range.weekLabel,
       dayLetters: range.dayLetters, dayNames: range.dayNames, dayDates: range.dayDates,
-      checkedDays: range.dayIsoDates.map(date => Boolean(oldChecks[oldDates.indexOf(date)]))
+      checkedDays: range.dayIsoDates.map(date => checkedDates.has(date)),
+      outsideWeekChecks: [...checkedDates].filter(date => !range.dayIsoDates.includes(date))
     });
     for (const {row, marks, due} of rows) {
       if (due && due < range.weekStartDate) {
@@ -1450,6 +1430,7 @@
 
     list.checkedDays = [false, false, false, false, false, false, false];
 
+    delete list.outsideWeekChecks;
     if (clearWeekHeader) {
       list.weekLabel = '';
       list.weekStartDate = '';
@@ -1594,6 +1575,7 @@
     dup.dayLetters = [...(current.dayLetters || DEFAULT_DAY_LETTERS)];
     dup.dayNames = [...(current.dayNames || DEFAULT_DAY_NAMES)];
     dup.dayDates = [...(current.dayDates || ['', '', '', '', '', '', ''])];
+    dup.outsideWeekChecks = [...(current.outsideWeekChecks || [])];
     dup.checkedDays = [
       ...(current.checkedDays || [false, false, false, false, false, false, false])
     ];
@@ -1847,7 +1829,7 @@
     // 7 Day Columns
     for (let d = 0; d < 7; d++) {
       const tdDay = document.createElement('td');
-      const sym = (row.days && row.days[d]) || '';
+      const sym = displayedDayMark(row, list, d);
       const isColBlackout = Boolean(list?.checkedDays && list.checkedDays[d]);
       const dayName = (list?.dayNames && list.dayNames[d]) || DEFAULT_DAY_NAMES[d];
 
@@ -2755,7 +2737,7 @@
         const subClass = row.isSubtask ? 'subtask-row' : '';
         const dayCellsHtml = [0, 1, 2, 3, 4, 5, 6]
           .map((d) => {
-            const sym = (row.days && row.days[d]) || '';
+            const sym = displayedDayMark(row, list, d);
             const isBlack = Boolean(list.checkedDays && list.checkedDays[d]);
             return `<td class="day-cell ${
               isBlack ? 'day-col-blackout' : ''
@@ -2931,7 +2913,6 @@
           lists: parsed.lists,
           history: Array.isArray(parsed.history) ? parsed.history : []
         };
-        applyExistingBlackouts();
         activeFilter = 'all';
         document.getElementById('filterSelect').value = 'all';
         saveState();
