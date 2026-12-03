@@ -2140,3 +2140,5 @@ td.day-cell.day-col-blackout {
 #accountDialog form[method=dialog] { float: right; }
 #loginForm { margin-top: 1.25rem; }
 #accountDialog button { min-height: 44px; }
+#overdueChoices { display: grid; gap: .75rem; max-height: 52vh; overflow: auto; }
+#overdueChoices label { display: grid; gap: .25rem; overflow-wrap: anywhere; }

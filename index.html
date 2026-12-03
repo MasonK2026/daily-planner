@@ -570,6 +570,14 @@
   </div>
 
   <!-- MODAL 6: Pick ANY 7-Day Range for the Week Modal -->
+  <div class="modal-backdrop no-print" id="overdueBackdrop" hidden>
+    <section class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="overdueTitle">
+      <header class="modal-header"><h2 id="overdueTitle">Tasks before the new week</h2></header>
+      <div class="modal-body"><p id="overdueSummary"></p><div id="overdueChoices"></div></div>
+      <footer class="modal-footer"><button class="btn" data-close-modal="overdueBackdrop">Cancel</button>
+        <button class="btn btn-primary" id="applyOverdue">Apply week change</button></footer>
+    </section>
+  </div>
   <div class="modal-backdrop no-print" id="weekRangeModalBackdrop" hidden>
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="weekRangeModalTitle">
       <div class="modal-header">

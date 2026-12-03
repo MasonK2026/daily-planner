@@ -190,6 +190,7 @@
 
   function isRowOccupied(row) {
     if (!row) return false;
+    if (Object.keys(row.outsideWeekMarks || {}).length) return true;
     if (row.text && row.text.trim() !== '') return true;
     if (row.completed) return true;
     if (row.pinned) return true;
@@ -1186,31 +1187,107 @@
   // =========================================================================
   // PICK ANY 7-DAY RANGE FOR THE WEEK & DYNAMIC DAY LETTERS (M, T, W, T, F, S, S)
   // =========================================================================
-  function applySevenDayRangeFromStartDate(startDateObj) {
+  function calendarMarks(row, oldDates) {
+    const marks = { ...row.outsideWeekMarks };
+    oldDates.forEach((date, i) => {
+      const symbol = row.days?.[i];
+      if (symbol) marks[date] = symbol;
+      else delete marks[date];
+    });
+    return marks;
+  }
+
+  function lastDueDate(row, marks) {
+    if (row.completed || row.habit) return '';
+    if (row.deferredDate) return row.deferredDate === 'unknown' ? '' : row.deferredDate;
+    return Object.keys(marks).filter(date => ['•', '>'].includes(marks[date])).sort().pop() || '';
+  }
+
+  function applySevenDayRangeFromStartDate(startDateObj, choices = null) {
     const list = getActiveList();
     if (!list || !startDateObj || isNaN(startDateObj.getTime())) return;
-
     const range = computeSevenDayRange(startDateObj);
-
-    pushUndoSnapshot(`Set 7-day range (${range.weekLabel})`);
-    list.weekStartDate = range.weekStartDate;
-    list.weekLabel = range.weekLabel;
-    list.dayLetters = range.dayLetters;
-    list.dayNames = range.dayNames;
-    list.dayDates = range.dayDates;
-
-    list.rows.forEach((row) => {
-      if (row.deferredDate) {
-        fillDeferredArrowsUntilDate(row, list, row.deferredStartCol || 0);
-      }
+    const oldDates = getListSevenIsoDates(list);
+    const rows = list.rows.map(row => {
+      const marks = calendarMarks(row, oldDates);
+      return {row, marks, due: lastDueDate(row, marks)};
     });
+    const overdue = rows.filter(({due}) => due && due < range.weekStartDate);
+    if (overdue.some(({row}) => !choices?.has(row.id))) {
+      const container = document.getElementById('overdueChoices');
+      container.replaceChildren();
+      for (const {row, due} of overdue) {
+        const label = document.createElement('label');
+        label.textContent = (row.text || 'Unnamed task') + ' · ' + due + ' ';
+        const select = document.createElement('select');
+        select.className = 'toolbar-select';
+        select.add(new Option('Carry without a due date', 'carry'));
+        select.add(new Option('Delete task', 'delete'));
+        label.append(select);
+        container.append(label);
+        select.dataset.rowId = row.id;
+      }
+      document.getElementById('overdueSummary').textContent =
+        'These tasks fall before ' + range.weekStartDate + '. Choose what to do with each one.';
+      document.getElementById('overdueBackdrop').hidden = false;
+      document.getElementById('applyOverdue').onclick = () => {
+        closeModal('overdueBackdrop');
+        if (getActiveList()?.id !== list.id) return;
+        const decisions = new Map(Array.from(container.querySelectorAll('select'), select =>
+          [select.dataset.rowId, select.value]));
+        applySevenDayRangeFromStartDate(startDateObj, decisions);
+      };
+      container.querySelector('select').focus();
+      return;
+    }
 
+    pushUndoSnapshot('Change week to ' + range.weekLabel);
+    const deleted = new Set();
+    const oldChecks = list.checkedDays || [];
+    Object.assign(list, {
+      weekStartDate: range.weekStartDate, weekLabel: range.weekLabel,
+      dayLetters: range.dayLetters, dayNames: range.dayNames, dayDates: range.dayDates,
+      checkedDays: range.dayIsoDates.map(date => Boolean(oldChecks[oldDates.indexOf(date)]))
+    });
+    for (const {row, marks, due} of rows) {
+      if (due && due < range.weekStartDate) {
+        if (choices.get(row.id) === 'delete') {
+          deleted.add(row.id);
+          continue;
+        }
+        row.deferredDate = '';
+        row.deferredStartCol = 0;
+        for (const date of Object.keys(marks)) {
+          if (['•', '>'].includes(marks[date])) delete marks[date];
+        }
+      }
+      const start = oldDates[row.deferredStartCol || 0];
+      if (row.deferredDate) {
+        for (const date of Object.keys(marks)) {
+          if (marks[date] === '>') delete marks[date];
+        }
+      }
+      row.days = range.dayIsoDates.map(date =>
+        marks[date] || (row.habit && !oldDates.includes(date) ? '•' : ''));
+      for (const date of range.dayIsoDates) delete marks[date];
+      if (Object.keys(marks).length) row.outsideWeekMarks = marks;
+      else delete row.outsideWeekMarks;
+      if (row.deferredDate) {
+        const col = range.dayIsoDates.indexOf(start);
+        fillDeferredArrowsUntilDate(row, list, col < 0 ? 0 : col);
+      }
+    }
+    list.rows = list.rows.filter(row => !deleted.has(row.id));
+    for (const row of list.rows) {
+      if (deleted.has(row.parentId)) {
+        row.parentId = '';
+        row.isSubtask = false;
+      }
+    }
+    ensureEnoughRows(list);
     saveState();
     renderAll();
-    showToast(
-      `Set 7-day range: ${range.weekLabel} (${range.dayLetters.join(' ')})`,
-      true
-    );
+    showToast('Set week to ' + range.weekLabel, true);
   }
 
   function openWeekRangeModal() {
