@@ -47,7 +47,7 @@
 
       <button id="preferencesBtn" type="button" class="btn">Preferences</button>
       <button id="accountBtn" type="button" class="btn">Account</button>
-      <button id="mobileTools" type="button" class="btn mobile-tools" aria-expanded="false">Planner tools</button>
+      <button id="mobileTools" type="button" class="btn mobile-tools" aria-expanded="false" aria-controls="toolShelf">Planner Tools</button>
       <!-- Undo / Redo & Primary Actions -->
       <div class="toolbar-actions">
         <div class="action-group" role="group" aria-label="Undo and Redo">
@@ -117,6 +117,7 @@
       </div>
     </div>
 
+    <section id="toolShelf" hidden aria-label="Planner Tools"></section>
     <!-- Multiple To-Do Lists Tab Bar & Week Range Helpers -->
     <div class="lists-tab-bar" role="navigation" aria-label="To-Do Lists">
       <div class="lists-tabs-scroll" id="listsTabContainer" role="tablist">
@@ -134,17 +135,6 @@
         </button>
         <button type="button" id="deleteListBtn" class="btn btn-sm btn-ghost-danger" title="Delete current list">
           Delete List
-        </button>
-        <span class="divider-vertical"></span>
-        <button type="button" id="setSevenDaysTodayBtn" class="btn btn-sm btn-ghost" title="Set 7-day range starting from Today and update the day letters (M-S) accordingly">
-          📅 7 Days From Today
-        </button>
-        <button type="button" id="setThisWeekBtn" class="btn btn-sm btn-ghost" title="Auto-fill WEEK header and M-S dates for current Mon–Sun week">
-          📅 Mon–Sun
-        </button>
-        <input type="date" id="weekStartPicker" class="sr-only-date" aria-label="Pick start date for 7-day range" />
-        <button type="button" id="pickWeekDateBtn" class="btn btn-sm btn-ghost" title="Pick ANY 7-day date range and dynamically update the day-of-week letters">
-          🗓️ Pick 7-Day Range...
         </button>
         <span class="divider-vertical"></span>
         <button type="button" id="exportDataBtn" class="btn btn-sm btn-ghost" title="Export all lists & history as JSON backup">
@@ -198,6 +188,16 @@
               spellcheck="false"
               aria-label="Week label or 7-day date range"
             />
+            <div class="week-picker no-print">
+              <select id="weekMode" aria-label="Choose week range">
+                <option value="">Choose week…</option><option value="today">Next seven days</option>
+                <option value="monday">Monday–Sunday</option><option value="specific">Specific week…</option>
+              </select>
+              <form id="specificWeek" hidden>
+                <label>Start date <input type="date" id="calendarStart" required></label>
+                <button class="btn btn-primary">Apply</button>
+              </form>
+            </div>
           </div>
         </div>
 
@@ -579,49 +579,6 @@
         <button class="btn btn-primary" id="applyOverdue">Apply week change</button></footer>
     </section>
   </div>
-  <div class="modal-backdrop no-print" id="weekRangeModalBackdrop" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="weekRangeModalTitle">
-      <div class="modal-header">
-        <h3 id="weekRangeModalTitle" class="modal-title">Pick Any 7-Day Range for the Week</h3>
-        <button type="button" class="btn btn-icon modal-close-btn" data-close-modal="weekRangeModalBackdrop" aria-label="Close modal">✕</button>
-      </div>
-      <div class="modal-body">
-        <p class="modal-desc">
-          Pick <strong>any 7-day range</strong> starting on any day of the week. The 7 column letters (<kbd>M</kbd>, <kbd>T</kbd>, <kbd>W</kbd>, <kbd>T</kbd>, <kbd>F</kbd>, <kbd>S</kbd>, <kbd>S</kbd>) and dates will automatically update to match your exact 7-day range.
-        </p>
-
-        <div class="range-inputs-grid">
-          <div class="form-group">
-            <label for="rangeStartDateInput" class="form-label">Start Date (Day 1 of 7):</label>
-            <input type="date" id="rangeStartDateInput" class="form-input" />
-          </div>
-          <div class="form-group">
-            <label for="rangeEndDateInput" class="form-label">End Date (Day 7 of 7):</label>
-            <input type="date" id="rangeEndDateInput" class="form-input" />
-          </div>
-        </div>
-
-        <div class="quick-date-chips" style="margin-top: 10px;">
-          <button type="button" class="chip-btn" id="presetToday7Btn">7 Days From Today</button>
-          <button type="button" class="chip-btn" id="presetMonSunBtn">This Week (Mon–Sun)</button>
-          <button type="button" class="chip-btn" id="presetSunSatBtn">This Week (Sun–Sat)</button>
-          <button type="button" class="chip-btn" id="presetTomorrow7Btn">7 Days From Tomorrow</button>
-        </div>
-
-        <div class="range-preview-box">
-          <div class="form-label" style="margin-bottom: 6px;">Live 7-Day Column Header Preview:</div>
-          <div class="range-preview-strip" id="rangePreviewStrip">
-            <!-- Dynamically populated 7-day preview cells -->
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-close-modal="weekRangeModalBackdrop">Cancel</button>
-        <button type="button" id="applyWeekRangeBtn" class="btn btn-primary">Apply 7-Day Range</button>
-      </div>
-    </div>
-  </div>
-
   <!-- MODAL 7: Task & Subtask Notes Modal -->
   <div class="modal-backdrop no-print" id="notesModalBackdrop" hidden>
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="notesModalTitle">
@@ -652,6 +609,11 @@
   <!-- Toast Notification with Quick Undo -->
   <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
 
+  <div id="spotlight" hidden aria-hidden="true"></div><div id="ghostHand" hidden aria-hidden="true">☝</div>
+  <section id="practiceArea" hidden class="no-print" aria-label="Tour practice task">
+    <label>Practice task <input id="practiceName" placeholder="Type a practice task"></label>
+    <label>Day mark <select id="practiceMark"><option value="">Choose a mark</option><option value="•">• To action</option><option value="X">X Completed</option></select></label>
+  </section>
   <aside id="guide" aria-label="Planner walkthrough" hidden class="no-print">
     <small id="guideStep"></small><h2 id="guideTitle"></h2><p id="guideText"></p>
     <label id="guideChoice">Planning style <select id="guideProfile"><option value="">Keep current settings</option>
@@ -660,7 +622,7 @@
   </aside>
   <dialog id="preferencesDialog" class="planner-dialog"><h2>Planner preferences</h2>
     <p>Choose how much space each desktop row uses. Pin individual shortcuts from any row’s Actions menu.</p>
-    <label>Row spacing <select id="spacing"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+    <label class="view-choice"><input id="taskOnly" type="checkbox"> Show task rows only</label><p>Start with one row and add tasks as you need them. Turn this off for the full weekly sheet.</p><label>Row spacing <select id="spacing"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
     <footer><button id="replayTour" class="btn">Walk through planner</button><button id="closePrefs" class="btn btn-primary">Done</button></footer>
   </dialog>
   <dialog id="accountDialog">

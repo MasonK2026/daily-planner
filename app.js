@@ -404,7 +404,8 @@
             activeListId: parsed.activeListId || parsed.lists[0].id,
             topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
             onboarding: ['completed', 'skipped'].includes(parsed.onboarding) ? parsed.onboarding : 'new',
-            plannerStyle: ['compact', 'comfortable'].includes(parsed.plannerStyle) ? parsed.plannerStyle : 'comfortable',
+            taskOnly: parsed.taskOnly === true,
+          plannerStyle: ['compact', 'comfortable'].includes(parsed.plannerStyle) ? parsed.plannerStyle : 'comfortable',
             overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
             lists: parsed.lists,
             history: Array.isArray(parsed.history) ? parsed.history : []
@@ -1307,47 +1308,6 @@
     showToast('Set week to ' + range.weekLabel, true);
   }
 
-  function openWeekRangeModal() {
-    const list = getActiveList();
-    if (!list) return;
-
-    const backdrop = document.getElementById('weekRangeModalBackdrop');
-    const startInp = document.getElementById('rangeStartDateInput');
-    const endInp = document.getElementById('rangeEndDateInput');
-
-    let startDt = parseLocalISODate(list.weekStartDate);
-    if (!startDt) {
-      startDt = new Date();
-    }
-    const endDt = addDaysToDate(startDt, 6);
-
-    startInp.value = toLocalISODate(startDt);
-    endInp.value = toLocalISODate(endDt);
-    updateWeekRangeModalPreview(startDt);
-
-    backdrop.hidden = false;
-    setTimeout(() => startInp.focus(), 30);
-  }
-
-  function updateWeekRangeModalPreview(startDateObj) {
-    const strip = document.getElementById('rangePreviewStrip');
-    if (!strip || !startDateObj || isNaN(startDateObj.getTime())) return;
-
-    const range = computeSevenDayRange(startDateObj);
-    strip.innerHTML = range.dayLetters
-      .map(
-        (letter, idx) => `
-        <div class="preview-day-col" title="${escapeHtml(range.dayNames[idx])} (${escapeHtml(
-          range.dayDates[idx]
-        )})">
-          <div class="preview-day-letter">${escapeHtml(letter)}</div>
-          <div class="preview-day-date">${escapeHtml(range.dayDates[idx])}</div>
-        </div>
-      `
-      )
-      .join('');
-  }
-
   // =========================================================================
   // RESET LIST & CONFIRMATION MODAL
   // =========================================================================
@@ -1769,6 +1729,8 @@
   // RENDERING ENGINE
   // =========================================================================
   function renderAll() {
+    document.getElementById('specificWeek').hidden = true;
+    document.getElementById('weekMode').value = '';
     document.body.dataset.spacing = state.plannerStyle || "comfortable";
     applyTopMenuCollapseState();
     renderListTabs();
@@ -2118,6 +2080,10 @@
       textEditPreSnapshot = null;
       textEditCommitted = false;
       tr.classList.remove('suppress-row-overlay','editing-completed');
+      if (state.taskOnly && !hasTaskContent(row)) {
+        draftId = '';
+        updateTaskVisibility();
+      }
       if (row.completed) input.value = '';
     });
 
@@ -2181,9 +2147,10 @@
           applySinglePagePrintMetricsToActiveSheet();
         }
         let nextTr = tr.nextElementSibling;
-        while (nextTr && nextTr.classList.contains('subtask-collapsed-hidden')) {
+        while (nextTr && !nextTr.offsetHeight) {
           nextTr = nextTr.nextElementSibling;
         }
+        if (!nextTr && state.taskOnly && hasTaskContent(row)) { openTaskDraft(); return; }
         if (nextTr) {
           const nextInp = nextTr.querySelector('.task-input');
           if (nextInp) nextInp.focus();
@@ -2191,7 +2158,7 @@
       } else if (!e.altKey && e.key === 'ArrowUp') {
         e.preventDefault();
         let prevTr = tr.previousElementSibling;
-        while (prevTr && prevTr.classList.contains('subtask-collapsed-hidden')) {
+        while (prevTr && !prevTr.offsetHeight) {
           prevTr = prevTr.previousElementSibling;
         }
         if (prevTr) {
@@ -2565,6 +2532,32 @@
     return tr;
   }
 
+  let draftId = '';
+  const hasTaskContent = row => isRowOccupied(row) || Boolean(row.highlight || row.deferredNote || row.completedText);
+  function updateTaskVisibility() {
+    const list = getActiveList();
+    if (!list) return;
+    const empty = list.rows.every(row => !hasTaskContent(row));
+    const visibleDraft = list.rows.some(row => row.id === draftId) ? draftId : empty ? list.rows[0]?.id : '';
+    const models = new Map(list.rows.map(row => [row.id,row]));
+    for (const tr of document.querySelectorAll('#todoTableBody .task-row')) {
+      const row = models.get(tr.dataset.rowId);
+      tr.classList.toggle('spare-row', !!state.taskOnly && row && !hasTaskContent(row) && row.id !== visibleDraft);
+    }
+    document.body.classList.toggle('task-only', !!state.taskOnly);
+    document.getElementById('addRowBtn').textContent = state.taskOnly ? '+ Add task' : '+ Add 1 Line';
+  }
+  function openTaskDraft() {
+    const list = getActiveList();
+    const last = list.rows.reduce((idx,row,i) => hasTaskContent(row) ? i : idx,-1);
+    ensureEnoughRows(list);
+    const row = list.rows[last + 1];
+    draftId = row.id;
+    activeFilter = 'all';
+    document.getElementById('filterSelect').value = 'all';
+    renderTableRows();
+    document.querySelector(`tr[data-row-id="${CSS.escape(draftId)}"] .task-input`)?.focus();
+  }
   function renderTableRows() {
     const tbody = document.getElementById('todoTableBody');
     if (!tbody) return;
@@ -2580,6 +2573,7 @@
       tbody.appendChild(tr);
     });
 
+    updateTaskVisibility();
     fitAllTaskInputFontSizes();
   }
 
@@ -2595,6 +2589,7 @@
       const tr = createRowElement(list.rows[i], i);
       tbody.appendChild(tr);
     }
+    updateTaskVisibility();
     fitAllTaskInputFontSizes();
   }
 
@@ -3022,6 +3017,7 @@
           activeListId: selected.id,
           topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
           onboarding: ['completed', 'skipped'].includes(parsed.onboarding) ? parsed.onboarding : 'new',
+          taskOnly: parsed.taskOnly === true,
           plannerStyle: ['compact', 'comfortable'].includes(parsed.plannerStyle) ? parsed.plannerStyle : 'comfortable',
           overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
           lists: parsed.lists,
@@ -3274,112 +3270,65 @@
       saveState();
     });
 
-    document.getElementById('setSevenDaysTodayBtn')?.addEventListener('click', () => {
-      applySevenDayRangeFromStartDate(new Date());
-    });
-
-    document.getElementById('setThisWeekBtn')?.addEventListener('click', () => {
-      applySevenDayRangeFromStartDate(getMondayOfCurrentWeek(new Date()));
-    });
-
-    document.getElementById('pickWeekDateBtn')?.addEventListener('click', () => {
-      openWeekRangeModal();
-    });
-
-    const weekStartPicker = document.getElementById('weekStartPicker');
-    weekStartPicker?.addEventListener('change', () => {
-      const dt = parseLocalISODate(weekStartPicker.value);
-      if (dt) applySevenDayRangeFromStartDate(dt);
-    });
-
-    // 7-Day Range Modal inputs & presets
-    const rangeStartInp = document.getElementById('rangeStartDateInput');
-    const rangeEndInp = document.getElementById('rangeEndDateInput');
-
-    rangeStartInp?.addEventListener('change', () => {
-      const startDt = parseLocalISODate(rangeStartInp.value);
-      if (!startDt) return;
-      const endDt = addDaysToDate(startDt, 6);
-      rangeEndInp.value = toLocalISODate(endDt);
-      updateWeekRangeModalPreview(startDt);
-    });
-
-    rangeEndInp?.addEventListener('change', () => {
-      const endDt = parseLocalISODate(rangeEndInp.value);
-      if (!endDt) return;
-      const startDt = addDaysToDate(endDt, -6);
-      rangeStartInp.value = toLocalISODate(startDt);
-      updateWeekRangeModalPreview(startDt);
-    });
-
-    document.getElementById('presetToday7Btn')?.addEventListener('click', () => {
-      const startDt = new Date();
-      rangeStartInp.value = toLocalISODate(startDt);
-      rangeEndInp.value = toLocalISODate(addDaysToDate(startDt, 6));
-      updateWeekRangeModalPreview(startDt);
-    });
-
-    document.getElementById('presetMonSunBtn')?.addEventListener('click', () => {
-      const startDt = getMondayOfCurrentWeek(new Date());
-      rangeStartInp.value = toLocalISODate(startDt);
-      rangeEndInp.value = toLocalISODate(addDaysToDate(startDt, 6));
-      updateWeekRangeModalPreview(startDt);
-    });
-
-    document.getElementById('presetSunSatBtn')?.addEventListener('click', () => {
-      const now = new Date();
-      const sunday = addDaysToDate(now, -now.getDay());
-      rangeStartInp.value = toLocalISODate(sunday);
-      rangeEndInp.value = toLocalISODate(addDaysToDate(sunday, 6));
-      updateWeekRangeModalPreview(sunday);
-    });
-
-    document.getElementById('presetTomorrow7Btn')?.addEventListener('click', () => {
-      const tomorrow = addDaysToDate(new Date(), 1);
-      rangeStartInp.value = toLocalISODate(tomorrow);
-      rangeEndInp.value = toLocalISODate(addDaysToDate(tomorrow, 6));
-      updateWeekRangeModalPreview(tomorrow);
-    });
-
-    document.getElementById('applyWeekRangeBtn')?.addEventListener('click', () => {
-      const startDt = parseLocalISODate(rangeStartInp.value);
-      if (!startDt) {
-        showToast('Please select a valid 7-day start date.', false);
+    const weekMode = document.getElementById('weekMode');
+    const specificWeek = document.getElementById('specificWeek');
+    const calendar = document.getElementById('calendarStart');
+    weekMode.onchange = () => {
+      const mode = weekMode.value;
+      if (!guide.hidden && guideIndex === 2) {
+        practicedWeek = mode === 'specific';
+        readyForNext();
         return;
       }
-      closeModal('weekRangeModalBackdrop');
-      applySevenDayRangeFromStartDate(startDt);
-    });
+      specificWeek.hidden = mode !== 'specific';
+      if (mode === 'specific') {
+        calendar.value = getActiveList().weekStartDate || toLocalISODate(new Date());
+        calendar.focus();
+        try { calendar.showPicker?.(); } catch { /* Native date input is also keyboard editable. */ }
+      } else if (mode) {
+        weekMode.value = '';
+        applySevenDayRangeFromStartDate(mode === 'today' ? new Date() : getMondayOfCurrentWeek());
+      }
+    };
+    specificWeek.onsubmit = event => {
+      event.preventDefault();
+      const date = parseLocalISODate(calendar.value);
+      if (date) {
+        specificWeek.hidden = true;
+        weekMode.value = '';
+        applySevenDayRangeFromStartDate(date);
+      }
+    };
 
-    // Editable 7 Day Date Sub-cells under Day Letters
-    document.querySelectorAll('#dayDatesRow .day-date-input').forEach((inp) => {
-      inp.addEventListener('focus', () => {
-        textEditPreSnapshot = deepClone(state);
-        textEditCommitted = false;
-      });
-      inp.addEventListener('input', () => {
-        const list = getActiveList();
-        if (!list) return;
-        const idx = parseInt(inp.dataset.dayIndex, 10);
-        if (!textEditCommitted && textEditPreSnapshot) {
-          pushUndoSnapshot('Edit day date header', textEditPreSnapshot);
-          textEditCommitted = true;
-        }
-        list.dayDates[idx] = inp.value;
-        saveState();
-      });
-    });
-
+    const shelf = document.getElementById('toolShelf');
+    const groups = [
+      ['Lists', ['newListBtn','renameListBtn','duplicateListBtn','deleteListBtn']],
+      ['Marks & filters', ['.stamp-selector-group','.filter-group']],
+      ['History & backup', ['undoBtn','redoBtn','historyToggleBtn','exportDataBtn','importDataBtn','importFileInput']],
+      ['Sheet', ['printListBtn','shortcutsBtn','collapseTopMenuBtn','resetListBtn']]
+    ];
+    for (const [name, controls] of groups) {
+      const section = document.createElement('details');
+      section.name = 'planner-tool-group';
+      const heading = document.createElement('summary');
+      heading.textContent = name;
+      const items = document.createElement('div');
+      for (const key of controls) items.append(key.startsWith('.') ? document.querySelector(key) : document.getElementById(key));
+      section.append(heading, items);
+      shelf.append(section);
+    }
     const mobileTools = document.getElementById('mobileTools');
     mobileTools.addEventListener('click', () => {
       const open = document.getElementById('appToolbar').classList.toggle('tools-open');
       mobileTools.setAttribute('aria-expanded', String(open));
+      shelf.hidden = !open;
     });
 
     // Manual Row Management Buttons
     document.getElementById('addRowBtn')?.addEventListener('click', () => {
       const list = getActiveList();
       if (!list) return;
+      if (state.taskOnly) { openTaskDraft(); return; }
       pushUndoSnapshot('Add blank row');
       list.rows.push(createBlankRow());
       saveState();
@@ -3551,21 +3500,42 @@
     });
   }
 
+  loadState();
+  bindEvents();
   const guide = document.getElementById('guide');
   const prefs = document.getElementById('preferencesDialog');
+  const practice = document.getElementById('practiceArea');
+  document.getElementById('sheetHeader').after(practice);
+  const spot = document.getElementById('spotlight');
+  const hand = document.getElementById('ghostHand');
+  const toolsButton = document.getElementById('mobileTools');
+  let practicedWeek = false;
   const steps = [
-    ['#preferencesBtn', 'Make the planner yours', 'Choose a starting layout and shortcuts. You can change them later in Preferences and Actions.'],
-    ['#sheetHeader', 'Choose your week', 'Set a date range from Planner tools. Scheduled tasks follow their calendar dates.'],
-    ['#todoTableBody .task-cell', 'Write and arrange tasks', 'Type in a row, or use its pencil. Slide the dotted handle to move a task and its subtasks.'],
-    ['#todoTableBody .day-cell', 'Plan a day', 'Select a day cell to choose a mark. Check off a whole day by selecting its heading.'],
-    ['#todoTableBody .actions-dropdown-btn', 'Keep actions close', 'Open Actions for notes, habits and subtasks. Star a command to keep it on every row.']
+    ['#preferencesBtn','Choose your layout','Simple task list shows only your tasks. Daily routines and project planning use the weekly sheet. Change your layout anytime in Preferences.'],
+    ['#mobileTools','Open Planner Tools','Follow the ghost pointer and open Planner Tools. This is where you manage lists, marks, backups and printing.'],
+    ['#weekMode','Choose a week on the sheet','Open Choose week and select Specific week. This practice selection leaves your dates in place. Outside the tour, pick a start date on the calendar and press Apply.'],
+    ['#practiceName','Write a practice task','Type a task in the highlighted practice row. This example disappears when the tour ends.'],
+    ['#practiceMark','Mark the practice task','Follow the pointer to the day menu and choose X Completed. Your own tasks use the same day marks.']
   ];
+  let toolsWereOpen;
+  function readyForNext() {
+    const done = [true, toolsButton.getAttribute('aria-expanded') === 'true', practicedWeek,
+      !!document.getElementById('practiceName').value.trim(), document.getElementById('practiceMark').value === 'X'];
+    document.getElementById('guideNext').disabled = !done[guideIndex];
+    hand.classList.toggle('demonstrating', guideIndex > 0 && !done[guideIndex]);
+  }
+  toolsButton.addEventListener('click', () => { if (!guide.hidden) readyForNext(); });
+  practice.addEventListener('input',readyForNext);
   let guideIndex = 0;
   let guideTarget;
   function positionGuide() {
     if (guide.hidden || !guideTarget) return;
     const box = guideTarget.getBoundingClientRect();
-    const below = box.bottom + 10;
+    const pad = 5;
+    Object.assign(spot.style,{left:(box.left-pad)+'px',top:(box.top-pad)+'px',width:(box.width+2*pad)+'px',height:(box.height+2*pad)+'px'});
+    hand.style.left = Math.min(innerWidth-36, box.left + box.width * .68)+'px';
+    hand.style.top = (box.bottom-6)+'px';
+    const below = box.bottom + 16;
     const y = below + guide.offsetHeight < innerHeight ? below : Math.max(8, box.top - guide.offsetHeight - 10);
     guide.style.top = Math.min(y, Math.max(8, innerHeight - guide.offsetHeight - 8)) + 'px';
     guide.style.left = Math.max(8, Math.min(box.left, innerWidth - guide.offsetWidth - 8)) + 'px';
@@ -3577,7 +3547,23 @@
   }
   function guideStep(index) {
     clearGuideTarget();
+    if (guide.hidden) {
+      toolsWereOpen = !document.getElementById('toolShelf').hidden;
+      document.getElementById('practiceName').value = '';
+      document.getElementById('practiceMark').value = '';
+      document.body.classList.add('tour-running');
+    }
+    document.getElementById('weekMode').value = '';
+    document.getElementById('specificWeek').hidden = true;
     guideIndex = index;
+    practice.hidden = index < 3;
+    if (index === 1 && !document.getElementById('toolShelf').hidden) toolsButton.click();
+    if (index === 2) {
+      if (!document.getElementById('toolShelf').hidden) toolsButton.click();
+      practicedWeek = false;
+    }
+    spot.hidden = false;
+    hand.hidden = index === 0;
     const [selector, title, description] = steps[index];
     guideTarget = document.querySelector(selector);
     if (!guideTarget?.getClientRects().length) guideTarget = document.querySelector('#activePlannerSheet');
@@ -3591,11 +3577,18 @@
     document.getElementById('guideBack').disabled = !index;
     document.getElementById('guideNext').textContent = index === steps.length - 1 ? 'Finish' : 'Next';
     guideTarget.scrollIntoView({block:'center', behavior:'instant'});
+    readyForNext();
     positionGuide();
   }
   function closeGuide() {
     clearGuideTarget();
-    guide.hidden = true;
+    const running = !guide.hidden;
+    guide.hidden = practice.hidden = spot.hidden = hand.hidden = true;
+    document.body.classList.remove('tour-running');
+    if (running) {
+      if (toolsWereOpen === document.getElementById('toolShelf').hidden) toolsButton.click();
+      document.getElementById('weekMode').value = '';
+    }
   }
   function endGuide(result) {
     closeGuide();
@@ -3606,6 +3599,7 @@
     if (!guideIndex) {
       const profile = document.getElementById('guideProfile').value;
       if (profile) {
+        state.taskOnly = profile === 'simple';
         state.plannerStyle = profile === 'projects' ? 'compact' : 'comfortable';
         const presets = {simple:[], habits:['action-habit','action-pin'], projects:['action-add-subtask','action-notes','action-future-date']};
         state.overlayActions = presets[profile];
@@ -3623,7 +3617,14 @@
   document.getElementById('preferencesBtn').onclick = () => {
     closeGuide();
     document.getElementById('spacing').value = state.plannerStyle || 'comfortable';
+    document.getElementById('taskOnly').checked = !!state.taskOnly;
     prefs.showModal();
+  };
+  document.getElementById('taskOnly').onchange = event => {
+    state.taskOnly = event.target.checked;
+    draftId = '';
+    saveState();
+    renderAll();
   };
   document.getElementById('spacing').onchange = event => {
     state.plannerStyle = event.target.value;
@@ -3651,8 +3652,6 @@
     restoreGuide();
   });
   // Initialize application
-  loadState();
-  bindEvents();
   renderAll();
   restoreGuide();
 })();

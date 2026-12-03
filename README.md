@@ -38,3 +38,5 @@ Deploy the current `sync-service` worker to the same Cloudflare account, worker 
 ## Workspace preferences
 
 The guided tour highlights the live sheet, day marks and task actions. Choose a planning style to set desktop spacing and row shortcuts. Preferences can replay the tour or change spacing, and the stars in Actions customize shortcuts. Export and sync include tour status, spacing and shortcuts.
+
+Use **Preferences → Show task rows only** for a list that grows as you add tasks. The setting travels with your backup and account. Switch it off to return to the full sheet. Choose a week in the sheet header, or use **Specific week** to pick a calendar start date. Planner Tools groups list management, marks and filters, history and backups, and sheet commands. The optional tour demonstrates these controls and provides a temporary practice task.
