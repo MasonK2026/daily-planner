@@ -27,7 +27,7 @@
   const STORAGE_KEY = 'interactive_todo_planner_v1';
   const DEFAULT_ROW_COUNT = 24;
   const MAX_UNDO_STEPS = 100;
-  const DAY_SYMBOLS = ['•', 'X', '>', '—', ''];
+
 
   const DEFAULT_DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const DEFAULT_DAY_NAMES = [
@@ -55,6 +55,7 @@
   // APPLICATION STATE & UNDO/REDO STACKS
   // =========================================================================
   let state = {
+    onboarding: 'new',
     activeListId: '',
     topMenuCollapsed: false,
     lists: [],
@@ -63,11 +64,11 @@
 
   let undoStack = [];
   let redoStack = [];
-  let activeStamp = 'cycle'; // 'cycle' | '•' | 'X' | '>' | '—' | ''
+  let activeStamp = 'choose'; // 'choose' | '•' | 'X' | '>' | '—' | ''
   let activeFilter = 'all';
 
   // Interaction tracking variables
-  let draggedRowId = null;
+
   let popoverTarget = null; // { rowId, dayIndex }
   let dateModalTargetRowId = null;
   let notesModalTargetRowId = null;
@@ -402,7 +403,9 @@
           state = {
             activeListId: parsed.activeListId || parsed.lists[0].id,
             topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
-          overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
+            onboarding: ['completed', 'skipped'].includes(parsed.onboarding) ? parsed.onboarding : 'new',
+            plannerStyle: ['compact', 'comfortable'].includes(parsed.plannerStyle) ? parsed.plannerStyle : 'comfortable',
+            overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
             lists: parsed.lists,
             history: Array.isArray(parsed.history) ? parsed.history : []
           };
@@ -417,6 +420,7 @@
     // Default initial list is titled "TO DO LIST" so the main sheet header reads "TO DO LIST"
     const defaultList = createNewListObject('TO DO LIST', '', '#2563eb');
     state = {
+      onboarding: 'new',
       activeListId: defaultList.id,
       topMenuCollapsed: false,
       lists: [defaultList],
@@ -974,9 +978,6 @@
 
     if (explicitSymbol !== null) {
       nextSym = explicitSymbol;
-    } else if (activeStamp === 'cycle') {
-      const currIdx = DAY_SYMBOLS.indexOf(currentSym);
-      nextSym = DAY_SYMBOLS[(currIdx + 1) % DAY_SYMBOLS.length];
     } else {
       nextSym = currentSym === activeStamp ? '' : activeStamp;
     }
@@ -1651,6 +1652,68 @@
     });
   }
 
+  function slideRow(event, tr, row) {
+    if (!event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const list = getActiveList();
+    const elements = Array.from(tr.parentElement.children).filter(el => el.offsetHeight);
+    const models = new Map(list.rows.map(item => [item.id, item]));
+    const entries = elements.map(el => {
+      const rect = el.getBoundingClientRect();
+      return {el, item: models.get(el.dataset.rowId), top:rect.top + scrollY, bottom:rect.bottom + scrollY};
+    });
+    const group = entries.filter(({item}) => item.id === row.id || item.parentId === row.id);
+    const peers = entries.filter(({item}) => row.isSubtask
+      ? item.isSubtask && item.parentId === row.parentId && item.id !== row.id
+      : !item.isSubtask && item.id !== row.id);
+    const start = group[0].top;
+    const end = group[group.length - 1].bottom;
+    const initialY = event.clientY + scrollY;
+    let y = event.clientY, frame, target, after, activated = false;
+    handle.setPointerCapture(event.pointerId);
+    function paint() {
+      if (!tr.isConnected) { finish(); return; }
+      const delta = y + scrollY - initialY;
+      if (Math.abs(delta) > 4) activated = true;
+      if (activated) {
+        const edge = 56;
+        if (y < edge || y > innerHeight - edge) scrollBy(0, y < edge ? -10 : 10);
+        target = null;
+        after = delta > 0;
+        for (const entry of peers) {
+          const middle = (entry.top + entry.bottom) / 2;
+          if (after && entry.top >= end - 1 && end + delta > middle) target = entry;
+          if (!after && entry.bottom <= start + 1 && start + delta < middle) { target = entry; break; }
+        }
+        let boundary = after ? target?.bottom : target?.top;
+        if (after && target && !row.isSubtask) {
+          for (const entry of entries) if (entry.item.parentId === target.item.id) boundary = entry.bottom;
+        }
+        for (const entry of entries) {
+          const moving = group.includes(entry);
+          const displaced = target && (after ? entry.top >= end - 1 && entry.top < boundary :
+            entry.bottom <= start + 1 && entry.bottom > boundary);
+          const offset = moving ? delta : displaced ? (after ? start - end : end - start) : 0;
+          entry.el.classList.toggle('slide-held', moving);
+          entry.el.classList.add('slide-row');
+          entry.el.style.transform = 'translateY(' + offset + 'px)';
+        }
+      }
+      frame = requestAnimationFrame(paint);
+    }
+    function finish(ev) {
+      cancelAnimationFrame(frame);
+      handle.onpointermove = handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = null;
+      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+      for (const {el} of entries) { el.classList.remove('slide-held','slide-row'); el.style.transform = ''; }
+      if (ev?.type === 'pointerup' && target && tr.isConnected) reorderRowDrop(row.id,target.item.id,after);
+    }
+    handle.onpointermove = e => { y = e.clientY; };
+    handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish;
+    frame = requestAnimationFrame(paint);
+  }
+
   function reorderRowDrop(sourceRowId, targetRowId, placeAfter) {
     if (!sourceRowId || !targetRowId || sourceRowId === targetRowId) return;
     const list = getActiveList();
@@ -1706,6 +1769,7 @@
   // RENDERING ENGINE
   // =========================================================================
   function renderAll() {
+    document.body.dataset.spacing = state.plannerStyle || "comfortable";
     applyTopMenuCollapseState();
     renderListTabs();
     renderSheetHeaderAndMeta();
@@ -1858,7 +1922,10 @@
           );
           return;
         }
-        handleDayCellAction(row.id, d, null);
+        if (activeStamp === 'choose') {
+          const rect = tdDay.getBoundingClientRect();
+          openDayPopover(row.id, d, rect.left, rect.bottom);
+        } else handleDayCellAction(row.id, d, null);
       });
 
       tdDay.addEventListener('contextmenu', (e) => {
@@ -1872,7 +1939,7 @@
       tdDay.addEventListener('keydown', (e) => {
         if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault();
-          handleDayCellAction(row.id, d, null);
+          tdDay.click();
         } else if (e.key === '1' || e.key === '.') {
           e.preventDefault();
           handleDayCellAction(row.id, d, '•');
@@ -1936,12 +2003,7 @@
     dragBtn.setAttribute('aria-label', 'Drag handle to reorder row');
     dragBtn.textContent = '⋮⋮';
 
-    dragBtn.addEventListener('mousedown', () => {
-      tr.draggable = true;
-    });
-    dragBtn.addEventListener('mouseup', () => {
-      tr.draggable = false;
-    });
+    dragBtn.addEventListener('pointerdown', event => slideRow(event, tr, row));
     inner.appendChild(dragBtn);
 
     // If this row is a subtask, show the indented '↳' marker
@@ -2037,7 +2099,8 @@
         textEditCommitted = true;
       }
 
-      targetRow.text = input.value;
+      if (targetRow.completed) targetRow.completedText = input.value;
+      else targetRow.text = input.value;
       fitTaskInputFontSize(input, 18, 6.5);
 
       const addedCount = ensureEnoughRows(curList);
@@ -2054,7 +2117,8 @@
     input.addEventListener('blur', () => {
       textEditPreSnapshot = null;
       textEditCommitted = false;
-      tr.classList.remove('suppress-row-overlay');
+      tr.classList.remove('suppress-row-overlay','editing-completed');
+      if (row.completed) input.value = '';
     });
 
     input.addEventListener('keydown', (e) => {
@@ -2476,54 +2540,27 @@
     actDropdown.appendChild(actBtn);
     actDropdown.appendChild(actMenu);
     actions.appendChild(actDropdown);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'row-dropdown-btn edit-task';
+    edit.title = 'Edit task text';
+    edit.setAttribute('aria-label', edit.title);
+    edit.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/></svg>';
+    edit.onclick = () => {
+      closeAllRowDropdowns();
+      if (row.completed) {
+        tr.classList.add('editing-completed');
+        input.value = row.completedText || '';
+      }
+      input.focus();
+      input.setSelectionRange(input.value.length,input.value.length);
+    };
+    actions.appendChild(edit);
 
     inner.appendChild(lineArea);
     inner.appendChild(actions);
     tdTask.appendChild(inner);
     tr.appendChild(tdTask);
-
-    // HTML5 Drag & Drop Events on the Row
-    tr.addEventListener('dragstart', (e) => {
-      draggedRowId = row.id;
-      tr.classList.add('dragging');
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', row.id);
-      }
-    });
-
-    tr.addEventListener('dragend', () => {
-      draggedRowId = null;
-      tr.draggable = false;
-      tr.classList.remove('dragging');
-      document.querySelectorAll('#todoTableBody .task-row').forEach((r) => {
-        r.classList.remove('drag-over-top', 'drag-over-bottom');
-      });
-    });
-
-    tr.addEventListener('dragover', (e) => {
-      if (!draggedRowId || draggedRowId === row.id) return;
-      e.preventDefault();
-      const rect = tr.getBoundingClientRect();
-      const midpoint = rect.top + rect.height / 2;
-      const isAfter = e.clientY > midpoint;
-      tr.classList.toggle('drag-over-top', !isAfter);
-      tr.classList.toggle('drag-over-bottom', isAfter);
-    });
-
-    tr.addEventListener('dragleave', () => {
-      tr.classList.remove('drag-over-top', 'drag-over-bottom');
-    });
-
-    tr.addEventListener('drop', (e) => {
-      e.preventDefault();
-      tr.classList.remove('drag-over-top', 'drag-over-bottom');
-      const sourceId = draggedRowId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
-      if (!sourceId || sourceId === row.id) return;
-      const rect = tr.getBoundingClientRect();
-      const placeAfter = e.clientY > rect.top + rect.height / 2;
-      reorderRowDrop(sourceId, row.id, placeAfter);
-    });
 
     return tr;
   }
@@ -2723,10 +2760,11 @@
     if (!pop) return;
     pop.hidden = false;
 
-    const maxX = window.innerWidth - 230;
-    const maxY = window.innerHeight - 200;
-    pop.style.left = `${Math.min(clientX, maxX)}px`;
-    pop.style.top = `${Math.min(clientY, maxY)}px`;
+    const maxX = window.innerWidth - pop.offsetWidth - 6;
+    const maxY = window.innerHeight - pop.offsetHeight - 6;
+    pop.style.left = `${Math.max(4, Math.min(clientX, maxX))}px`;
+    pop.style.top = `${Math.max(4, Math.min(clientY, maxY))}px`;
+    pop.querySelector("button").focus({preventScroll:true});
   }
 
   function hideDayPopover() {
@@ -2983,6 +3021,8 @@
         state = {
           activeListId: selected.id,
           topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
+          onboarding: ['completed', 'skipped'].includes(parsed.onboarding) ? parsed.onboarding : 'new',
+          plannerStyle: ['compact', 'comfortable'].includes(parsed.plannerStyle) ? parsed.plannerStyle : 'comfortable',
           overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
           lists: parsed.lists,
           history: Array.isArray(parsed.history) ? parsed.history : []
@@ -2991,6 +3031,7 @@
         document.getElementById('filterSelect').value = 'all';
         saveState();
         renderAll();
+        restoreGuide();
         showToast(`Imported ${count} task(s) across ${state.lists.length} list(s)`, true);
       } catch (err) {
         showToast('Failed to parse JSON backup file.', false);
@@ -3040,6 +3081,21 @@
       toast.appendChild(undoBtn);
     }
 
+    let startX;
+    toast.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+      startX = event.clientX;
+      toast.setPointerCapture(event.pointerId);
+    };
+    toast.onpointermove = event => {
+      if (startX != null) toast.style.translate = (event.clientX - startX) + 'px 0';
+    };
+    toast.onpointerup = event => {
+      if (startX != null && Math.abs(event.clientX - startX) >= 48) toast.remove();
+      startX = null;
+      toast.style.translate = '';
+    };
+    toast.onpointercancel = () => { startX = null; toast.style.translate = ''; };
     container.appendChild(toast);
     setTimeout(() => {
       if (toast.parentElement) toast.remove();
@@ -3118,7 +3174,7 @@
     // Stamp selector buttons
     document.querySelectorAll('.btn-stamp').forEach((btn) => {
       btn.addEventListener('click', () => {
-        activeStamp = btn.dataset.stamp ?? 'cycle';
+        activeStamp = btn.dataset.stamp ?? 'choose';
         document.querySelectorAll('.btn-stamp').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         document.querySelectorAll('.key-item').forEach((k) => {
@@ -3130,7 +3186,7 @@
     document.querySelectorAll('.key-item').forEach((item) => {
       item.addEventListener('click', () => {
         const sym = item.dataset.keySymbol;
-        activeStamp = activeStamp === sym ? 'cycle' : sym;
+        activeStamp = activeStamp === sym ? 'choose' : sym;
         document.querySelectorAll('.btn-stamp').forEach((b) => {
           b.classList.toggle('active', b.dataset.stamp === activeStamp);
         });
@@ -3389,7 +3445,22 @@
     document.getElementById('saveTaskNotesBtn')?.addEventListener('click', saveTaskNotesFromModal);
     document.getElementById('clearTaskNotesBtn')?.addEventListener('click', clearTaskNotesFromModal);
 
-    // Day Symbol Right-Click Popover Items
+    document.getElementById('daySymbolPopover').addEventListener('keydown', event => {
+      const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
+      const index = buttons.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        buttons[(index + step + buttons.length) % buttons.length].focus();
+      }
+      if (event.key === 'Escape' && popoverTarget) {
+        event.stopPropagation();
+        const {rowId,dayIndex} = popoverTarget;
+        hideDayPopover();
+        document.querySelector(`tr[data-row-id="${CSS.escape(rowId)}"] .day-cell[data-day-index="${dayIndex}"]`)?.focus();
+      }
+    });
+    // Select a day mark
     document.querySelectorAll('#daySymbolPopover .popover-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!popoverTarget) return;
@@ -3397,6 +3468,7 @@
         const { rowId, dayIndex } = popoverTarget;
         hideDayPopover();
         handleDayCellAction(rowId, dayIndex, sym);
+        document.querySelector(`tr[data-row-id="${CSS.escape(rowId)}"] .day-cell[data-day-index="${dayIndex}"]`)?.focus({preventScroll:true});
         if (sym === '>') {
           openDateModal(rowId, dayIndex);
         }
@@ -3479,6 +3551,96 @@
     });
   }
 
+  const guide = document.getElementById('guide');
+  const prefs = document.getElementById('preferencesDialog');
+  const steps = [
+    ['#preferencesBtn', 'Make the planner yours', 'Choose a starting layout and shortcuts. You can change them later in Preferences and Actions.'],
+    ['#sheetHeader', 'Choose your week', 'Set a date range from Planner tools. Scheduled tasks follow their calendar dates.'],
+    ['#todoTableBody .task-cell', 'Write and arrange tasks', 'Type in a row, or use its pencil. Slide the dotted handle to move a task and its subtasks.'],
+    ['#todoTableBody .day-cell', 'Plan a day', 'Select a day cell to choose a mark. Check off a whole day by selecting its heading.'],
+    ['#todoTableBody .actions-dropdown-btn', 'Keep actions close', 'Open Actions for notes, habits and subtasks. Star a command to keep it on every row.']
+  ];
+  let guideIndex = 0;
+  let guideTarget;
+  function positionGuide() {
+    if (guide.hidden || !guideTarget) return;
+    const box = guideTarget.getBoundingClientRect();
+    const below = box.bottom + 10;
+    const y = below + guide.offsetHeight < innerHeight ? below : Math.max(8, box.top - guide.offsetHeight - 10);
+    guide.style.top = Math.min(y, Math.max(8, innerHeight - guide.offsetHeight - 8)) + 'px';
+    guide.style.left = Math.max(8, Math.min(box.left, innerWidth - guide.offsetWidth - 8)) + 'px';
+  }
+  function clearGuideTarget() {
+    guideTarget?.classList.remove('guide-target');
+    guideTarget?.closest('tr')?.classList.remove('guide-row');
+    guideTarget = null;
+  }
+  function guideStep(index) {
+    clearGuideTarget();
+    guideIndex = index;
+    const [selector, title, description] = steps[index];
+    guideTarget = document.querySelector(selector);
+    if (!guideTarget?.getClientRects().length) guideTarget = document.querySelector('#activePlannerSheet');
+    guide.hidden = false;
+    guideTarget.classList.add('guide-target');
+    guideTarget.closest('tr')?.classList.add('guide-row');
+    document.getElementById('guideTitle').textContent = title;
+    document.getElementById('guideText').textContent = description;
+    document.getElementById('guideStep').textContent = 'Planner tour · ' + (index + 1) + ' of ' + steps.length;
+    document.getElementById('guideChoice').hidden = index !== 0;
+    document.getElementById('guideBack').disabled = !index;
+    document.getElementById('guideNext').textContent = index === steps.length - 1 ? 'Finish' : 'Next';
+    guideTarget.scrollIntoView({block:'center', behavior:'instant'});
+    positionGuide();
+  }
+  function closeGuide() {
+    clearGuideTarget();
+    guide.hidden = true;
+  }
+  function endGuide(result) {
+    closeGuide();
+    state.onboarding = result;
+    saveState();
+  }
+  document.getElementById('guideNext').onclick = () => {
+    if (!guideIndex) {
+      const profile = document.getElementById('guideProfile').value;
+      if (profile) {
+        state.plannerStyle = profile === 'projects' ? 'compact' : 'comfortable';
+        const presets = {simple:[], habits:['action-habit','action-pin'], projects:['action-add-subtask','action-notes','action-future-date']};
+        state.overlayActions = presets[profile];
+        saveState();
+        renderAll();
+      }
+    }
+    if (guideIndex === steps.length - 1) endGuide('completed');
+    else guideStep(guideIndex + 1);
+  };
+  document.getElementById('guideSkip').onclick = () => endGuide('skipped');
+  document.getElementById('guideBack').onclick = () => guideStep(guideIndex - 1);
+  window.addEventListener('resize',positionGuide);
+  window.addEventListener('scroll',positionGuide,{passive:true});
+  document.getElementById('preferencesBtn').onclick = () => {
+    closeGuide();
+    document.getElementById('spacing').value = state.plannerStyle || 'comfortable';
+    prefs.showModal();
+  };
+  document.getElementById('spacing').onchange = event => {
+    state.plannerStyle = event.target.value;
+    document.body.dataset.spacing = state.plannerStyle;
+    saveState();
+  };
+  document.getElementById('closePrefs').onclick = () => prefs.close();
+  document.getElementById('replayTour').onclick = () => {
+    prefs.close();
+    document.getElementById('guideProfile').value = '';
+    guideStep(0);
+  };
+  function restoreGuide() {
+    closeGuide();
+    if (!state.onboarding || state.onboarding === 'new') guideStep(0);
+  }
+
   window.addEventListener('planner-account-update', () => {
     undoStack = [];
     redoStack = [];
@@ -3486,11 +3648,13 @@
     closeAllModals();
     loadState();
     renderAll();
+    restoreGuide();
   });
   // Initialize application
   loadState();
   bindEvents();
   renderAll();
+  restoreGuide();
 })();
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

@@ -30,3 +30,11 @@ npx wrangler@4 deploy --var ALLOWED_ORIGIN:https://YOUR-USERNAME.github.io
 Wrangler provisions a SQLite-backed Durable Object for each account as it is created. The worker only accepts browser requests from the configured origin. Keep its binding and class name stable across deployments to retain existing accounts.
 
 In your GitHub repository settings, open **Secrets and variables → Actions → Variables**. Set the repository variable **PLANNER_SYNC_URL** to the deployed HTTPS worker origin, then rerun **Publish planner**. The URL is public configuration. Account keys stay out of the repository. Verify by creating an account, signing in on a second device, and saving an edit. For local development, configure the worker with the local static server origin and set the local worker URL in `sync-config.js`.
+
+## Username and password sign-in
+
+Deploy the current `sync-service` worker to the same Cloudflare account, worker name, and Durable Object binding as your existing installation. The existing Pages sync URL continues to work. The worker now serves GET/POST `/auth`. A GET from the configured planner origin returns `{"passwords":true}` when the update is active. Existing account keys remain valid. Sign in with your key first to add a username to the same planner. Keep the key as a recovery credential.
+
+## Workspace preferences
+
+The guided tour highlights the live sheet, day marks and task actions. Choose a planning style to set desktop spacing and row shortcuts. Preferences can replay the tour or change spacing, and the stars in Actions customize shortcuts. Export and sync include tour status, spacing and shortcuts.

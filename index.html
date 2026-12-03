@@ -38,13 +38,14 @@
           </svg>
         </div>
         <div>
-          <h1 class="app-title">Weekly Running To-Do</h1>
+          <h1 class="app-title">Daily Planner</h1>
           <span class="save-indicator" id="saveIndicator" title="All changes automatically saved to browser storage">
             <span class="save-dot"></span> Saved
           </span>
         </div>
       </div>
 
+      <button id="preferencesBtn" type="button" class="btn">Preferences</button>
       <button id="accountBtn" type="button" class="btn">Account</button>
       <button id="mobileTools" type="button" class="btn mobile-tools" aria-expanded="false">Planner tools</button>
       <!-- Undo / Redo & Primary Actions -->
@@ -63,7 +64,7 @@
         <!-- Day Cell Stamp Tool Selector -->
         <div class="action-group stamp-selector-group" role="group" aria-label="Day cell click mode">
           <span class="toolbar-label">Day Click:</span>
-          <button type="button" class="btn btn-stamp active" data-stamp="cycle" title="Cycle symbols on click (• → X → > → — → Blank)">Cycle</button>
+          <button type="button" class="btn btn-stamp active" data-stamp="choose" title="Choose a symbol for each day">Choose…</button>
           <button type="button" class="btn btn-stamp" data-stamp="•" title="Stamp '•' TO ACTION">•</button>
           <button type="button" class="btn btn-stamp" data-stamp="X" title="Stamp 'X' COMPLETED">X</button>
           <button type="button" class="btn btn-stamp" data-stamp=">" title="Stamp '>' MOVE TO NEXT DAY / WEEK">&gt;</button>
@@ -557,7 +558,7 @@
         <div class="shortcut-section">
           <h4>Day Columns &amp; Cells (M–S)</h4>
           <div class="shortcut-row"><kbd>Click Top Letter</kbd> <span>Check off day (Blacks out entire column)</span></div>
-          <div class="shortcut-row"><kbd>Click Cell</kbd> / <kbd>Space</kbd> <span>Cycle symbol (<kbd>•</kbd> → <kbd>X</kbd> → <kbd>&gt;</kbd> → <kbd>—</kbd> → Blank)</span></div>
+          <div class="shortcut-row"><kbd>Click Cell</kbd> / <kbd>Space</kbd> <span>Open the day symbol menu</span></div>
           <div class="shortcut-row"><kbd>Right-Click Cell</kbd> <span>Open symbol picker menu</span></div>
           <div class="shortcut-row"><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> / <kbd>4</kbd> <span>Set <kbd>•</kbd> / <kbd>X</kbd> / <kbd>&gt;</kbd> / <kbd>—</kbd></span></div>
           <div class="shortcut-row"><kbd>0</kbd> / <kbd>Backspace</kbd> <span>Clear cell symbol</span></div>
@@ -651,16 +652,34 @@
   <!-- Toast Notification with Quick Undo -->
   <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
 
+  <aside id="guide" aria-label="Planner walkthrough" hidden class="no-print">
+    <small id="guideStep"></small><h2 id="guideTitle"></h2><p id="guideText"></p>
+    <label id="guideChoice">Planning style <select id="guideProfile"><option value="">Keep current settings</option>
+      <option value="simple">Simple task list</option><option value="habits">Daily routines</option><option value="projects">Project planning</option></select></label>
+    <footer><button id="guideSkip" class="btn">Skip tour</button><button id="guideBack" class="btn">Back</button><button id="guideNext" class="btn btn-primary">Next</button></footer>
+  </aside>
+  <dialog id="preferencesDialog" class="planner-dialog"><h2>Planner preferences</h2>
+    <p>Choose how much space each desktop row uses. Pin individual shortcuts from any row’s Actions menu.</p>
+    <label>Row spacing <select id="spacing"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+    <footer><button id="replayTour" class="btn">Walk through planner</button><button id="closePrefs" class="btn btn-primary">Done</button></footer>
+  </dialog>
   <dialog id="accountDialog">
     <form method="dialog"><button class="btn" aria-label="Close account dialog">Close</button></form>
     <h2>Planner account</h2>
     <p id="accountStatus" role="status"></p>
-    <section id="guestAccount">
+    <form id="passwordForm">
+      <label>Username<input id="username" autocomplete="username" required pattern="[a-zA-Z0-9_\-]{3,32}" minlength="3" maxlength="32"></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+      <small>Use 3–32 letters, numbers, underscores or hyphens for your username and at least 12 characters for your password.</small>
+      <div><button id="passwordLogin" class="btn btn-primary">Sign in</button>
+      <button id="passwordRegister" class="btn">Register username</button></div>
+    </form>
+    <section id="guestAccount"><details><summary>Use an account key</summary>
       <p>Create an account with this device’s planner, or sign in to open your existing planner. Your device-only lists stay available after sign-out.</p>
       <button type="button" id="createAccount" class="btn btn-primary">Create account</button>
       <form id="loginForm"><label for="accountKey">Account key</label>
         <input type="password" id="accountKey" autocomplete="off" required>
-        <button class="btn">Sign in</button></form>
+        <button class="btn">Sign in with key</button></form></details>
     </section>
     <section id="memberAccount" hidden>
       <p>Use this private key to sign in on another device. Store it in your password manager. Anyone with it can open your planner.</p>

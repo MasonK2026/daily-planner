@@ -2149,3 +2149,75 @@ td.day-cell.day-col-blackout {
 .shortcut-target { outline: 2px dashed #2563eb; }
 .row-actions:has(.overlay-shortcut) { max-width: 100%; flex-wrap: wrap; }
 @media (pointer: coarse) { .shortcut-pin, .overlay-shortcut { min-width: 44px; min-height: 44px; } }
+
+/* Screen workspace; printed sheets keep the paper grid. */
+@media screen {
+  :root { --primary:#236657; --font-ui:Inter,system-ui,sans-serif; --toolbar-border:#d4dfda; }
+  body { background:#edf2ef; color:#18362f; font-family:var(--font-ui); }
+  .app-toolbar { background:#fbfcfb; position:relative; box-shadow:0 2px 8px #20392f0d; }
+  .toolbar-top { background:#163d34; color:white; justify-content:flex-start; gap:10px; padding:16px clamp(12px,3vw,48px) 12px; }
+  .brand-group { margin-right:auto; }
+  .brand-icon { background:#c7ecce; color:#184335; border-radius:12px; }
+  .app-title { font:650 1.2rem/1.2 var(--font-ui); letter-spacing:-.035em; color:white; }
+  .save-indicator { color:#c6e2d3; }
+  .toolbar-top > .btn { background:#244e43; color:white; border-color:#527367; }
+  .toolbar-actions { flex:1 0 100%; justify-content:flex-start; padding:9px 0 0; flex-wrap:wrap; }
+  .action-group { border:0; background:#f2f6f3; padding:3px; border-radius:10px; }
+  .btn,.toolbar-select,.row-dropdown-btn,.list-tab { border-radius:8px; font-family:var(--font-ui); }
+  .btn-primary,.btn-stamp.active,.list-tab.active { background:#226451; color:white; border-color:#226451; }
+  .lists-tab-bar,.stats-strip { padding-inline:clamp(12px,3vw,48px); }
+  .lists-tab-bar { background:#fff; gap:10px; }
+  .lists-tab-controls { flex-wrap:wrap; }
+  .stats-strip { background:#f5f8f6; }
+  .stat-pill { border:0; background:#e6efe9; color:#31554a; }
+  .quick-tips { display:none; }
+  .workspace-container { padding-block:clamp(16px,3vw,38px) 60px; }
+  .planner-sheet-wrapper { max-width:1030px; }
+  .planner-sheet { background:white; border:1px solid #d5e0d9; border-radius:18px; box-shadow:0 8px 32px #244b3910; }
+  .sheet-header { align-items:center; padding-bottom:16px; margin-bottom:16px; border-bottom:2px solid #21604c; }
+  .sheet-main-title { font-family:Georgia,serif; font-weight:normal; color:#173f32; letter-spacing:-.055em; }
+  .sheet-week-field { background:#edf4ee; padding:6px 12px; border-radius:10px; }
+  .week-label,.week-input { color:#254f40; }
+  .todo-grid { --grid-border-inner:#c8d5ce; --grid-border-outer:#91a89a; }
+  .todo-grid .task-column-header,.todo-grid .day-header:not(.day-col-blackout) { background:#e5eee7; color:#244c3b; }
+  .task-input { font-family:var(--font-ui); letter-spacing:0; }
+  .row-actions,.row-dropdown-menu,.day-symbol-popover { border-radius:10px; border-color:#ccdad1; box-shadow:0 4px 16px #14372720; }
+  .row-actions .edit-task { order:99; color:#17644c; }
+  .task-row.editing-completed .task-input { display:block !important; }
+  .task-row.editing-completed .task-blackout-bar { display:none; }
+  .drag-handle { touch-action:none; display:inline-flex; width:20px; color:#526d60; user-select:none; }
+  .slide-row { transition:transform .14s ease-out; }
+  .slide-held { transition:none; position:relative; z-index:45; background:#e6f4e9; box-shadow:0 3px 12px #21433330; }
+  .history-drawer,.modal-dialog,#accountDialog,.planner-dialog { border:1px solid #c6d6cd; border-radius:16px; background:#fff; color:#203e31; }
+  .modal-header,.drawer-header { background:#edf4ee; }
+  .sheet-footer { color:#355848; }
+  .toast { background:#183e33; border-radius:12px; touch-action:pan-y; }
+  .planner-dialog { margin:auto; padding:24px; width:min(92vw,420px); }
+  .planner-dialog p,#guide p { line-height:1.5; margin:.65rem 0 1rem; }
+  #guide { position:fixed; z-index:460; width:min(330px,calc(100vw - 16px)); padding:16px; border-radius:14px; background:#fff; color:#17392d; border:1px solid #83b29a; box-shadow:0 8px 38px #15332435; max-height:70dvh; overflow:auto; }
+  #guide small { color:#496b59; }
+  #guide h2,.planner-dialog h2,#accountDialog h2 { font:normal 1.55rem/1.2 Georgia,serif; margin:5px 0; }
+  #guide footer,.planner-dialog footer { display:flex; gap:6px; justify-content:flex-end; margin-top:12px; }
+  #guideSkip { margin-right:auto; }
+  #guide select,.planner-dialog select { padding:8px; border:1px solid #abbfb0; border-radius:6px; }
+  .guide-target { outline:3px solid #31845c !important; outline-offset:2px; }
+  .guide-row .row-actions { opacity:1; pointer-events:auto; }
+  #passwordForm { display:grid; gap:.65rem; }
+  #passwordForm[hidden] { display:none; }
+  #accountDialog summary { cursor:pointer; margin:12px 0; }
+}
+@media screen and (min-width:701px) {
+  body[data-spacing=compact] :is(.task-cell-inner,.task-cell,.task-row,.day-cell) { height:28px; }
+}
+@media screen and (max-width:700px) {
+  .toolbar-top { gap:5px; padding:10px 8px; }
+  .brand-group { flex:1 0 100%; }
+  .sheet-header { align-items:stretch; }
+  .drag-handle { opacity:1; width:32px; height:44px; }
+  .workspace-container { padding:10px 5px 48px; }
+  .planner-sheet { padding:12px 5px; }
+  .task-row { box-shadow:0 2px 6px #234b3612; }
+  .popover-item { min-height:44px; }
+  .row-actions:has(.edit-task) { flex-wrap:wrap; max-width:100%; }
+}
+@media (prefers-reduced-motion:reduce) { .slide-row { transition:none; } }

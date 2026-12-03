@@ -10,6 +10,38 @@ export class PlannerAccount extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS planner (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL)');
   }
 
+  async credentials(mode, password, plannerKey) {
+    // Each normalized username has its own object. Serialize creation and rate-limit verification.
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const storage = this.ctx.storage;
+      const record = await storage.get('credentials');
+      if (mode === 'register' && record) return {status:409};
+      if (mode === 'login' && !record) return {status:401};
+      const failures = await storage.get('failures');
+      if (failures?.count >= 8 && failures.until > Date.now()) return {status:429};
+      const salt = record?.salt || crypto.getRandomValues(new Uint8Array(16));
+      const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+      const wrappingKey = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:100000, hash:'SHA-256'},
+        material, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+      if (mode === 'register') {
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const encrypted = await crypto.subtle.encrypt({name:'AES-GCM', iv}, wrappingKey, new TextEncoder().encode(plannerKey));
+        await storage.put('credentials', {salt, iv, encrypted});
+        return {status:201};
+      }
+      try {
+        const key = await crypto.subtle.decrypt({name:'AES-GCM', iv:record.iv}, wrappingKey, record.encrypted);
+        await storage.delete('failures');
+        return {status:200, key:new TextDecoder().decode(key)};
+      } catch {
+        const windowOpen = failures?.until > Date.now();
+        await storage.put('failures', {count:windowOpen ? failures.count + 1 : 1,
+          until:windowOpen ? failures.until : Date.now() + 300000});
+        return {status:401};
+      }
+    });
+  }
+
   read() {
     const [row] = this.sql.exec('SELECT revision, data FROM planner WHERE id=1').toArray();
     return row && {revision: row.revision, data: JSON.parse(row.data)};
@@ -43,7 +75,30 @@ export default {
 };
 
 async function handle(request, env) {
-  if (new URL(request.url).pathname !== '/planner') return respond({}, 404);
+  const path = new URL(request.url).pathname;
+  if (path === '/auth') {
+    if (request.method === 'GET') return respond({passwords:true});
+    if (request.method !== 'POST') return respond({}, 405);
+    const raw = await request.text();
+    if (raw.length > 2048) return respond({}, 413);
+    let body;
+    try { body = JSON.parse(raw); } catch { return respond({}, 400); }
+    const username = String(body?.username || '').trim().toLowerCase();
+    if (!/^[a-z0-9_-]{3,32}$/.test(username) || typeof body.password !== 'string' ||
+        body.password.length < 12 || body.password.length > 128 ||
+        !['register','login'].includes(body.mode)) return respond({}, 400);
+    const key = request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+    if (body.mode === 'register') {
+      if (!key) return respond({}, 401);
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+      const planner = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(Array.from(digest).join('.')));
+      if (!(await planner.read())) return respond({}, 401);
+    }
+    const identity = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('user:' + username));
+    const result = await identity.credentials(body.mode, body.password, key);
+    return respond({key:result.key}, result.status);
+  }
+  if (path !== '/planner') return respond({}, 404);
   const create = request.method === 'POST';
   if (!['POST','PUT','GET'].includes(request.method)) return respond({}, 405);
   const key = create ? Array.from(crypto.getRandomValues(new Uint8Array(32)), n =>

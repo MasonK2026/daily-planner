@@ -8,6 +8,7 @@
   let timer;
   let busy = false;
   let conflict;
+  let passwordSupport;
   const guestKey = 'interactive_todo_planner_v1';
 
   function persist(next) {
@@ -19,6 +20,9 @@
     $('accountStatus').textContent = message;
     $('accountBtn').textContent = account ? (account.dirty ? 'Account · pending' : 'Account · synced') : 'Account';
     if (conflict) $('accountBtn').textContent = 'Resolve sync';
+    $('passwordForm').hidden = !!account?.username || passwordSupport === false;
+    $('passwordLogin').hidden = !!account;
+    $('passwordRegister').textContent = account ? 'Add username to this account' : 'Create account';
     $('guestAccount').hidden = !!account;
     $('memberAccount').hidden = !account;
     $('syncConflict').hidden = !conflict;
@@ -96,10 +100,25 @@
     finally { busy = false; }
   }
 
-  $('accountBtn').onclick = () => $('accountDialog').showModal();
+  $('accountBtn').onclick = async () => {
+    $('accountDialog').showModal();
+    if (!endpoint || passwordSupport === true) return;
+    try {
+      const response = await fetch(endpoint + '/auth', {cache:'no-store'});
+      if (response.ok) passwordSupport = true;
+      else if (response.status === 404) {
+        passwordSupport = false;
+        if (!account) {
+          $('guestAccount').querySelector('details').open = true;
+          status('Use your account key. Username sign-in will be available after the sync service update.');
+        }
+      }
+      $('passwordForm').hidden = !!account?.username || passwordSupport === false;
+    } catch { /* Existing accounts can keep working offline. */ }
+  };
   $('accountDialog').onclose = () => {
     $('shownKey').hidden = true;
-    $('shownKey').value = $('accountKey').value = '';
+    $('shownKey').value = $('accountKey').value = $('password').value = '';
     $('revealKey').textContent = 'Show account key';
   };
   $('createAccount').onclick = () => action(async () => {
@@ -122,6 +141,35 @@
       status('Signed in. Planner synced.');
     });
   };
+  $('passwordForm').onsubmit = event => {
+    event.preventDefault();
+    const mode = event.submitter?.id === 'passwordRegister' || account ? 'register' : 'login';
+    action(async () => {
+      if (!endpoint) throw new Error('Configure the sync service to enable account sign-in.');
+      const username = $('username').value.trim().toLowerCase();
+      const password = $('password').value;
+      const supported = await fetch(endpoint + '/auth', {cache:'no-store'});
+      if (!supported.ok) throw new Error('Username sign-in needs a sync service update. Account keys are still available.');
+      let key = account?.key;
+      if (mode === 'register' && !key) {
+        const data = JSON.parse(localStorage.getItem(guestKey));
+        const created = await api('POST', null, {revision:0, data});
+        key = created.key;
+      }
+      const response = await fetch(endpoint + '/auth', {method:'POST', cache:'no-store',
+        headers:{'Content-Type':'application/json', ...(key && {Authorization:'Bearer ' + key})},
+        body:JSON.stringify({mode, username, password})});
+      if (!response.ok) throw new Error(({401:'Username or password was incorrect.',409:'That username is already registered.',
+        429:'Too many attempts. Try again in five minutes.'})[response.status] || 'Could not complete account request.');
+      const result = await response.json();
+      key = result.key || key;
+      if (account && account.key === key) persist({...account,username});
+      else persist({...await api('GET',key),key,username,dirty:false});
+      $('password').value = '';
+      refreshPlanner();
+      status('Signed in as ' + username + '.');
+    });
+  };
   $('revealKey').onclick = () => {
     const field = $('shownKey');
     field.hidden = !field.hidden;
@@ -131,7 +179,7 @@
   };
   $('logout').onclick = () => action(async () => {
     if (account.dirty) throw new Error('Sync pending changes before signing out.');
-    if (!confirm('Sign out on this device? You need your saved account key to sign back in.')) return;
+    if (!confirm(account.username ? 'Sign out on this device?' : 'Sign out on this device? You need your saved account key to sign back in.')) return;
     localStorage.removeItem(slot);
     account = null;
     conflict = false;
