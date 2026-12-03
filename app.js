@@ -246,6 +246,7 @@
       color: color || '#2563eb',
       weekLabel: weekLabel || '',
       weekStartDate: '',
+      blackoutCompletionApplied: true,
       dayLetters: [...DEFAULT_DAY_LETTERS],
       dayNames: [...DEFAULT_DAY_NAMES],
       dayDates: ['', '', '', '', '', '', ''],
@@ -406,6 +407,7 @@
             history: Array.isArray(parsed.history) ? parsed.history : []
           };
           state.lists.forEach((l) => normalizeListSchema(l));
+          applyExistingBlackouts();
           return;
         }
       }
@@ -629,6 +631,33 @@
   // =========================================================================
   // CHECK OFF A DAY COLUMN -> MARK ENTIRE COLUMN AS BLACK
   // =========================================================================
+  function completeDayTasks(list, index) {
+    const date = getListSevenIsoDates(list)[index];
+    let count = 0;
+    for (const row of list.rows) {
+      if (row.completed) continue;
+      const mark = row.days?.[index];
+      const dated = Boolean(row.deferredDate);
+      if (dated ? row.deferredDate !== date : !['•', '>', 'X'].includes(mark)) continue;
+      row.days[index] = 'X';
+      const remaining = [...row.days, ...Object.values(row.outsideWeekMarks || {})]
+        .some(symbol => symbol === '•' || symbol === '>');
+      if (!row.habit && (dated || !remaining)) completeRow(row, list);
+      count++;
+    }
+    return count;
+  }
+
+  function applyExistingBlackouts() {
+    for (const list of state.lists) {
+      if (list.blackoutCompletionApplied) continue;
+      list.checkedDays.forEach((checked, index) => {
+        if (checked) completeDayTasks(list, index);
+      });
+      list.blackoutCompletionApplied = true;
+    }
+  }
+
   function toggleDayColumnChecked(dayIndex) {
     const list = getActiveList();
     if (!list || dayIndex < 0 || dayIndex > 6) return;
@@ -646,12 +675,14 @@
     );
 
     list.checkedDays[dayIndex] = nextChecked;
+    const count = nextChecked ? completeDayTasks(list, dayIndex) : 0;
+    ensureEnoughRows(list);
     saveState();
     renderAll();
 
     showToast(
       nextChecked
-        ? `Checked off ${dayName} (${dayLetter}) — column blacked out`
+        ? `Checked off ${dayName} (${dayLetter}) — ${count} task occurrence(s) checked off`
         : `Unchecked ${dayName} (${dayLetter}) column`,
       true
     );
@@ -800,6 +831,15 @@
   // =========================================================================
   // TASK ROW ACTIONS (Complete/Blackout, Highlight, Habit, Pin, Defer '>', Delete)
   // =========================================================================
+  function completeRow(row, list) {
+    if (row.text && row.text.trim() !== '') {
+      addHistoryEntry({ type: 'completed', row, list, customText: row.text.trim() });
+      row.completedText = row.text;
+    }
+    row.text = '';
+    row.completed = true;
+  }
+
   function toggleRowCompleted(rowId) {
     const list = getActiveList();
     if (!list) return;
@@ -810,12 +850,7 @@
       const taskLabel = (row.text || row.completedText || 'Task').trim() || 'Task';
       pushUndoSnapshot(`Complete "${taskLabel}"`);
 
-      if (row.text && row.text.trim() !== '') {
-        addHistoryEntry({ type: 'completed', row, list, customText: row.text.trim() });
-        row.completedText = row.text;
-      }
-      row.text = '';
-      row.completed = true;
+      completeRow(row, list);
 
       ensureEnoughRows(list);
       saveState();
@@ -1759,7 +1794,7 @@
       th.setAttribute('aria-pressed', isChecked ? 'true' : 'false');
       th.title = isChecked
         ? `${dayName} (${letter}) is checked off & blacked out — Click to uncheck`
-        : `${dayName} (${letter}) — Click to check off day & black out column`;
+        : `${dayName} (${letter}) — Click to complete tasks due this day and black out the column`;
     });
 
     const daySubcells = document.querySelectorAll('#dayDatesRow .day-subcell');
@@ -2896,6 +2931,7 @@
           lists: parsed.lists,
           history: Array.isArray(parsed.history) ? parsed.history : []
         };
+        applyExistingBlackouts();
         activeFilter = 'all';
         document.getElementById('filterSelect').value = 'all';
         saveState();
