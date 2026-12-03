@@ -2142,3 +2142,10 @@ td.day-cell.day-col-blackout {
 #accountDialog button { min-height: 44px; }
 #overdueChoices { display: grid; gap: .75rem; max-height: 52vh; overflow: auto; }
 #overdueChoices label { display: grid; gap: .25rem; overflow-wrap: anywhere; }
+.shortcut-entry { display: flex; align-items: stretch; }
+.shortcut-pin { background: transparent; color: #334155; border: 0; border-radius: 4px; cursor: pointer; min-width: 30px; font-size: 18px; }
+.shortcut-pin:hover, .shortcut-pin:focus-visible { background: #e2e8f0; }
+.shortcut-hint { max-width: 240px; padding: 5px 8px; white-space: normal; color: #475569; }
+.shortcut-target { outline: 2px dashed #2563eb; }
+.row-actions:has(.overlay-shortcut) { max-width: 100%; flex-wrap: wrap; }
+@media (pointer: coarse) { .shortcut-pin, .overlay-shortcut { min-width: 44px; min-height: 44px; } }

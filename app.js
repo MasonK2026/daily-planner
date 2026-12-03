@@ -402,6 +402,7 @@
           state = {
             activeListId: parsed.activeListId || parsed.lists[0].id,
             topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
+          overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
             lists: parsed.lists,
             history: Array.isArray(parsed.history) ? parsed.history : []
           };
@@ -2370,6 +2371,36 @@
       }
     ];
 
+    const shortcuts = state.overlayActions || [];
+    const dragType = 'application/x-planner-action';
+    function setShortcut(key, pinned) {
+      if (shortcuts.includes(key) === pinned) return;
+      pushUndoSnapshot(pinned ? 'Pin overlay shortcut' : 'Remove overlay shortcut');
+      state.overlayActions = pinned ? [...shortcuts, key] : shortcuts.filter(id => id !== key);
+      saveState();
+      renderTableRows();
+      showToast(pinned ? 'Shortcut added to row overlays' : 'Shortcut removed', true);
+    }
+    function acceptsShortcut(event) {
+      return !event.target.closest('.row-dropdown-menu') && event.dataTransfer.types.includes(dragType);
+    }
+    actions.addEventListener('dragover', event => {
+      if (!acceptsShortcut(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = 'copy';
+    });
+    actions.addEventListener('drop', event => {
+      if (!acceptsShortcut(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const key = event.dataTransfer.getData(dragType);
+      if (actionDefinitions.some(act => act.cls.split(' ')[0] === key)) setShortcut(key, true);
+    });
+    const hint = document.createElement('small');
+    hint.className = 'shortcut-hint';
+    hint.textContent = 'Drag an action onto the row toolbar, or tap ☆ to pin.';
+    actMenu.appendChild(hint);
     actionDefinitions.forEach((act) => {
       const item = document.createElement('button');
       item.type = 'button';
@@ -2387,7 +2418,49 @@
         closeAllRowDropdowns();
         act.handler();
       });
-      actMenu.appendChild(item);
+      const key = act.cls.split(' ')[0];
+      item.draggable = true;
+      item.addEventListener('dragstart', event => {
+        event.stopPropagation();
+        event.dataTransfer.setData(dragType, key);
+        event.dataTransfer.effectAllowed = 'copy';
+        actions.classList.add('shortcut-target');
+      });
+      item.addEventListener('dragend', event => {
+        event.stopPropagation();
+        actions.classList.remove('shortcut-target');
+      });
+
+      const pinned = shortcuts.includes(key);
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'shortcut-pin';
+      toggle.textContent = pinned ? '★' : '☆';
+      toggle.title = (pinned ? 'Remove shortcut: ' : 'Pin shortcut: ') + act.label;
+      toggle.setAttribute('aria-label', toggle.title);
+      toggle.setAttribute('aria-pressed', String(pinned));
+      toggle.onclick = event => {
+        event.stopPropagation();
+        setShortcut(key, !pinned);
+      };
+      const entry = document.createElement('div');
+      entry.className = 'shortcut-entry';
+      entry.append(item, toggle);
+      actMenu.appendChild(entry);
+      if (pinned) {
+        const shortcut = document.createElement('button');
+        shortcut.type = 'button';
+        shortcut.className = 'row-dropdown-btn overlay-shortcut';
+        shortcut.textContent = key === 'action-future-unknown' ? '?' : act.icon;
+        shortcut.title = act.label;
+        shortcut.setAttribute('aria-label', act.label);
+        shortcut.onclick = event => {
+          event.stopPropagation();
+          closeAllRowDropdowns();
+          act.handler();
+        };
+        actions.insertBefore(shortcut, colorDropdown);
+      }
     });
 
     actBtn.addEventListener('click', (e) => {
@@ -2910,6 +2983,7 @@
         state = {
           activeListId: selected.id,
           topMenuCollapsed: Boolean(parsed.topMenuCollapsed),
+          overlayActions: Array.isArray(parsed.overlayActions) ? parsed.overlayActions : [],
           lists: parsed.lists,
           history: Array.isArray(parsed.history) ? parsed.history : []
         };
