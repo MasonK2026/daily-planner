@@ -90,7 +90,7 @@ export default {
 async function handle(request, env) {
   const path = new URL(request.url).pathname;
   const social = env.COMMUNITY.get(env.COMMUNITY.idFromName('social'));
-  if (path === '/capabilities') return respond({social:true, firebase: env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID ?
+  if (path === '/capabilities') return respond({social:true, habitsVersion:2, groups:true, ownerViews:true, firebase: env.FIREBASE_API_KEY && env.FIREBASE_PROJECT_ID ?
     {apiKey:env.FIREBASE_API_KEY,projectId:env.FIREBASE_PROJECT_ID,authDomain:env.FIREBASE_PROJECT_ID+'.firebaseapp.com'} : null});
   if (path === '/profile' && request.method === 'GET') {
     const profile=await social.profile(new URL(request.url).searchParams.get('id')||'');
@@ -123,7 +123,7 @@ async function handle(request, env) {
     const body=JSON.parse(raw);
     const identity=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)))).join('.');
     const result=await social.command(identity,body);
-    if(result.ok && body.op==='habit') await social.schedule();
+    if(result.ok && ['habit','habitAccept','habitStop','habitCadence'].includes(body.op)) await social.schedule();
     return respond(result.ok?result.value:{error:result.error},result.status||200);
   }
   if (path === '/auth') {

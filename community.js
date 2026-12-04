@@ -8,7 +8,7 @@
   let home,
     socket,
     session = '',
-    page = 'people',
+    page = 'inbox',
     chat = '',
     reply = '',
     connectJob,
@@ -34,7 +34,7 @@
   };
   async function call(op, args = {}) {
     const key = plannerAccounts.session();
-    if (!key) throw Error('Sign in from Account to use this feature.');
+    if (!key) throw Error('Sign in from Profile to use this feature.');
     const r = await fetch(root + '/social', {
       method: 'POST',
       headers: {
@@ -70,6 +70,163 @@
     };
     return b;
   }
+  function avatar(person, symbol) {
+    const node = el(
+      'span',
+      symbol || (person?.name || '?').trim().slice(0, 1).toUpperCase(),
+      'contact-avatar',
+    );
+    if (person?.photo) {
+      const img = el('img');
+      img.alt = '';
+      img.src = person.photo;
+      node.replaceChildren(img);
+    }
+    return node;
+  }
+  function conversationName(r) {
+    if (r.kind !== 'dm') return r.name || 'Shared conversation';
+    return (
+      home.people.find((p) => r.id.split('.').includes(p.id))?.name ||
+      'Direct message'
+    );
+  }
+  function launchMessenger() {
+    $('accountDialog').close();
+    if (!$('socialDialog').open) $('socialDialog').show();
+    document.body.classList.add('messenger-open');
+  }
+  function contactRow(title, subtitle, person, onClick, meta = '') {
+    const b = button('', onClick);
+    b.className = 'contact-row';
+    const words = el('span', null, 'contact-copy');
+    words.append(el('strong', title), el('small', subtitle));
+    b.append(
+      avatar(person || { name: title }),
+      words,
+      el('small', meta, 'contact-meta'),
+    );
+    return b;
+  }
+  function profileContacts() {
+    const box = $('profileNetwork');
+    box.replaceChildren();
+    if (!home) {
+      box.append(
+        el(
+          'p',
+          session
+            ? 'Loading friends…'
+            : 'Sign in to add friends and start conversations.',
+        ),
+      );
+      return;
+    }
+    for (const p of friends())
+      box.append(
+        contactRow(p.name, 'Direct message', p, async () => {
+          launchMessenger();
+          await openChat(await call('dm', { peer: p.id }), p.name);
+        }),
+      );
+    for (const r of home.rooms.filter((r) => r.accepted && r.kind !== 'dm'))
+      box.append(
+        contactRow(
+          conversationName(r),
+          r.kind === 'list' ? 'List conversation' : 'Group chat',
+          null,
+          () => {
+            launchMessenger();
+            return openChat(r.id, conversationName(r));
+          },
+        ),
+      );
+    if (!box.children.length)
+      box.append(el('p', 'Share your profile link to connect with a friend.'));
+    box.append(
+      button('Copy profile link', async () => {
+        try {
+          $('profileFeedback').textContent = await shareLink();
+        } catch (e) {
+          $('profileFeedback').textContent = e.message;
+        }
+      }),
+    );
+    const note = el('p');
+    note.id = 'profileFeedback';
+    note.setAttribute('role', 'status');
+    box.append(note);
+  }
+  function panelTitle(habits = false) {
+    $('messengerHeading').textContent = habits ? 'Shared habits' : 'Messages';
+  }
+  function composeConversation() {
+    panelTitle();
+    if (!home) {
+      status('Sign in from Profile to start a conversation.');
+      return;
+    }
+    chat = '';
+    content.replaceChildren();
+    const g = group('New conversation');
+    g.id = 'conversationEditor';
+    const query = el('input');
+    query.type = 'search';
+    query.placeholder = 'Find friends';
+    query.setAttribute('aria-label', 'Find friends');
+    const name = el('input');
+    name.placeholder = 'Group name';
+    name.maxLength = 80;
+    name.hidden = true;
+    const selected = new Set(),
+      list = el('div', null, 'recipient-list');
+    const groupNotice = el(
+      'p',
+      'Group creation will be available after the sync service is updated.',
+    );
+    const next = button('Start chat', async () => {
+      let room, title;
+      if (selected.size === 1) {
+        const peer = [...selected][0];
+        room = await call('dm', { peer });
+        title = friends().find((p) => p.id === peer).name;
+      } else {
+        title = name.value.trim();
+        if (!title) throw Error('Enter a group name.');
+        room = await call('group', { name: title, peers: [...selected] });
+      }
+      await refreshHome();
+      await openChat(room, title);
+    });
+    function update() {
+      list.replaceChildren();
+      for (const p of friends().filter((p) =>
+        p.name.toLowerCase().includes(query.value.toLowerCase()),
+      )) {
+        const label = el('label', null, 'recipient-row'),
+          check = el('input');
+        check.type = 'checkbox';
+        check.checked = selected.has(p.id);
+        check.onchange = () => {
+          if (check.checked) selected.add(p.id);
+          else selected.delete(p.id);
+          update();
+        };
+        label.append(avatar(p), el('strong', p.name), check);
+        list.append(label);
+      }
+      name.hidden = selected.size < 2;
+      groupNotice.hidden = selected.size < 2 || home.groups === true;
+      next.disabled = !selected.size || !groupNotice.hidden;
+      next.textContent = selected.size > 1 ? 'Create group' : 'Start chat';
+    }
+    query.oninput = update;
+    g.append(query, list, name, groupNotice, next);
+    update();
+    if (!friends().length)
+      g.append(el('p', 'Add friends with a profile link first.'));
+    query.focus();
+  }
   function group(name) {
     const g = el('section', null, 'social-group');
     g.append(el('h3', name));
@@ -94,6 +251,8 @@
       v = await call('home');
     if (gen === generation && seq === latestHome) {
       home = v;
+      planner.reflectView();
+      if ($('accountDialog').open) profileContacts();
       for (const p of v.colleagues || []) memberCache.set(p.id, p);
     }
   }
@@ -270,11 +429,16 @@
     }, 600);
   }
   window.addEventListener('domino-save', publishChanges);
+  function originalListId(list) {
+    return (list.sharedRoom && base(list.sharedRoom)?.data?.id) || list.id;
+  }
   window.addEventListener('domino-habit', (e) => {
     if (!home) return;
     for (const h of home.habits.filter(
       (h) =>
         h.data.row === e.detail &&
+        h.data.status !== 'invited' &&
+        (!h.data.list || h.data.list === originalListId(planner.list())) &&
         (h.owner === idOf() || h.mode === 'together'),
     )) {
       call('check', { habit: h.id }).catch((err) => status(err.message));
@@ -300,6 +464,7 @@
   }
   window.addEventListener('domino-save', scheduleEdits);
   async function openRoom(r) {
+    await refreshHome();
     await syncRoom(r, true, true);
     $('socialDialog').close();
   }
@@ -372,6 +537,21 @@
   });
   setInterval(() => {
     if (!document.hidden && socket?.readyState === 1) scheduleEdits();
+    if (
+      !document.hidden &&
+      home?.today &&
+      home.today !== new Date().toISOString().slice(0, 10) &&
+      page === 'habits' &&
+      !chat &&
+      $('socialDialog').open &&
+      !$('habitEditor')
+    ) {
+      refreshHome()
+        .then(() => {
+          if (page === 'habits' && !chat && !$('habitEditor')) draw();
+        })
+        .catch((e) => status(e.message));
+    }
   }, 8000);
   function broadcast(type, room, extra = {}) {
     if (socket?.readyState === 1)
@@ -456,14 +636,32 @@
     if (m.type === 'home') {
       refreshHome()
         .then(() => {
-          if ($('socialDialog').open && !chat) draw();
+          if (
+            $('socialDialog').open &&
+            !chat &&
+            !$('habitEditor') &&
+            !$('conversationEditor') &&
+            !$('messageSearch')?.matches(':focus')
+          )
+            draw();
         })
         .catch((e) => status(e.message));
       return;
     }
     if (m.sender !== idOf() && ['message', 'reaction'].includes(m.type))
       ui.sound(m.type === 'message' ? 'receive' : 'reaction');
-    if (chat !== m.room || !$('socialDialog').open) return;
+    if (chat !== m.room || !$('socialDialog').open) {
+      if (
+        m.type === 'message' &&
+        $('socialDialog').open &&
+        !chat &&
+        page === 'inbox'
+      )
+        refreshHome()
+          .then(draw)
+          .catch((e) => status(e.message));
+      return;
+    }
     if (m.type === 'typing') {
       const label = $('typingNote');
       if (!label) return;
@@ -496,6 +694,11 @@
     if (!thread || !lastChat) return;
     const bottom =
       thread.scrollHeight - thread.scrollTop - thread.clientHeight < 48;
+    const openActions = new Set(
+      [...thread.querySelectorAll('.bubble-actions[open]')].map(
+        (menu) => menu.dataset.message,
+      ),
+    );
     thread.replaceChildren();
     const all = [
       ...new Map(
@@ -505,10 +708,22 @@
     for (const m of all) {
       const box = el('article', null, 'chat-message'),
         sender = memberCache.get(m.sender)?.name || 'Friend';
-      box.append(
-        el('strong', sender + ' '),
-        el('small', new Date(m.at).toLocaleString()),
+      const mine = m.sender === idOf();
+      box.classList.toggle('outgoing', mine);
+      const head = el('div', null, 'message-byline');
+      head.append(
+        avatar(memberCache.get(m.sender)),
+        el('strong', mine ? 'You' : sender),
+        el(
+          'time',
+          new Date(m.at).toLocaleTimeString([], {
+            hour: 'numeric',
+            minute: '2-digit',
+          }),
+        ),
       );
+      head.title = new Date(m.at).toLocaleString();
+      box.append(head);
       if (m.reply)
         box.append(
           el(
@@ -552,7 +767,23 @@
           }),
         );
       }
-      box.append(line);
+      const actions = el('details', null, 'bubble-actions'),
+        summary = el('summary', '···');
+      actions.dataset.message = m.id;
+      actions.open = openActions.has(m.id);
+      summary.setAttribute('aria-label', 'Message actions');
+      actions.append(summary, line);
+      box.append(actions);
+      for (const [emoji, users] of Object.entries(m.reactions || {}))
+        if (users.length) {
+          const reaction = button(emoji + ' ' + users.length, async () => {
+            await call('react', { room: chat, msg: m.id, emoji });
+            ui.sound('react');
+            await refreshChat();
+          });
+          reaction.className = 'reaction-chip';
+          box.append(reaction);
+        }
       const seen = lastChat.members
         .filter((p) => p.id !== m.sender && p.seen >= m.at)
         .map((p) => p.name);
@@ -563,6 +794,10 @@
     if (bottom) thread.scrollTop = thread.scrollHeight;
   }
   async function openChat(room, title) {
+    launchMessenger();
+    panelTitle();
+    $('socialDialog').classList.add('in-thread');
+    status('');
     chat = room;
     reply = '';
     older = [];
@@ -571,6 +806,15 @@
     const g = group(title),
       thread = el('div', null, 'messages');
     thread.id = 'thread';
+    const head = g.querySelector('h3');
+    head.className = 'conversation-title';
+    const back = button('‹', () => {
+      page = 'inbox';
+      draw();
+    });
+    back.setAttribute('aria-label', 'Back to inbox');
+    head.prepend(back, avatar({ name: title }));
+    g.classList.add('conversation');
     const typing = el('small');
     typing.id = 'typingNote';
     const replyNote = button('', () => {
@@ -608,7 +852,23 @@
         send.disabled = false;
       }
     };
-    form.append(input, gif, send);
+    form.className = 'messenger-compose';
+    input.rows = 1;
+    input.setAttribute('aria-label', 'Message');
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    };
+    gif.hidden = true;
+    gif.setAttribute('aria-label', 'GIF link');
+    const attach = button('GIF', () => {
+      gif.hidden = !gif.hidden;
+      if (!gif.hidden) gif.focus();
+    });
+    attach.className = 'gif-toggle';
+    form.append(gif, attach, input, send);
     g.append(
       button('Earlier messages', async () => {
         const first = older[0] || lastChat?.messages[0];
@@ -624,12 +884,374 @@
     );
     await refreshChat();
   }
+  const DAY = 86400000;
+  const reportLabel = (period) => (period === DAY ? 'Daily' : 'Weekly');
+  function habitField(caption, control) {
+    const label = el('label', null, 'habit-field');
+    label.append(el('span', caption), control);
+    return label;
+  }
+  function habitEditor() {
+    const list = planner.list();
+    content.replaceChildren();
+    const editor = group('New shared habit');
+    editor.id = 'habitEditor';
+    const source = choice(
+      [
+        ['', 'Create a new habit'],
+        ...list.rows
+          .filter((r) => r.habit)
+          .map((r) => [r.id, r.text || r.completedText || 'Untitled habit']),
+      ],
+      'Planner habit',
+    );
+    const title = el('input');
+    title.placeholder = 'e.g. Take a walk after lunch';
+    title.maxLength = 150;
+    source.onchange = () => {
+      if (source.value) title.value = source.selectedOptions[0].text;
+    };
+    const peer = friendSelect();
+    const mode = choice(
+      [
+        ['together', 'Practice together'],
+        ['report', 'Send progress reports'],
+      ],
+      'Sharing mode',
+    );
+    const frequency = choice(
+      [
+        ['daily', 'Every day'],
+        ['weekly', 'Every week'],
+      ],
+      'Report frequency',
+    );
+    const cadence = habitField('Report frequency', frequency);
+    const description = el('p', null, 'habit-help');
+    function updateMode() {
+      cadence.hidden = mode.value !== 'report';
+      description.textContent =
+        mode.value === 'report'
+          ? 'You check in. Your partner gets a summary in your direct messages.'
+          : 'Each of you checks in separately. Both of you can see the week fill in.';
+    }
+    mode.onchange = updateMode;
+    updateMode();
+    const submit = button(
+      home.habitsVersion >= 2 ? 'Send invitation' : 'Share habit',
+      async () => {
+        if (!title.value.trim()) {
+          title.focus();
+          throw Error('Give your habit a name.');
+        }
+        if (!peer.value) throw Error('Add a friend to share this habit.');
+        await call('habit', {
+          title: title.value.trim(),
+          row: source.value,
+          list: originalListId(list),
+          peer: peer.value,
+          mode: mode.value,
+          period: frequency.value,
+        });
+        await refreshHome();
+        if ($('habitEditor') === editor) {
+          draw();
+          status(
+            home.habitsVersion >= 2
+              ? 'Habit invitation sent.'
+              : 'Habit shared.',
+          );
+        }
+      },
+    );
+    submit.classList.add('btn-primary');
+    editor.append(
+      habitField('Planner habit', source),
+      habitField('Habit name', title),
+      habitField('Partner', peer),
+      habitField('Sharing mode', mode),
+      description,
+      cadence,
+      submit,
+      button('Cancel', draw),
+    );
+    if (!friends().length) {
+      submit.disabled = true;
+      editor.append(
+        button('Find friends', () => {
+          page = 'people';
+          draw();
+        }),
+      );
+    }
+    title.focus();
+  }
+  function weekGrid(habit, participants) {
+    const table = el('table', null, 'habit-week');
+    table.append(el('caption', 'Last 7 days · UTC'));
+    const head = table.createTHead().insertRow();
+    head.append(el('th', 'Person'));
+    const dates = [];
+    const today = Date.parse(home.today + 'T00:00:00Z');
+    for (let offset = 6; offset >= 0; offset--) {
+      const date = new Date(today - offset * DAY),
+        key = date.toISOString().slice(0, 10);
+      dates.push(key);
+      const th = el(
+        'th',
+        date.toLocaleDateString(undefined, {
+          weekday: 'narrow',
+          timeZone: 'UTC',
+        }),
+      );
+      th.scope = 'col';
+      th.title = key;
+      if (!offset) th.className = 'today';
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const person of participants) {
+      const tr = body.insertRow(),
+        name = person.id === idOf() ? 'You' : person.name;
+      const label = el('th', name);
+      label.scope = 'row';
+      label.title = name;
+      tr.append(label);
+      const done = new Set(
+        habit.checks.filter((c) => c.user === person.id).map((c) => c.day),
+      );
+      for (const date of dates) {
+        const cell = tr.insertCell(),
+          mark = el(
+            'span',
+            done.has(date) ? '✓' : '·',
+            done.has(date) ? 'done' : '',
+          );
+        mark.setAttribute(
+          'aria-label',
+          date + (done.has(date) ? ', checked in' : ', no check-in'),
+        );
+        mark.title = mark.getAttribute('aria-label');
+        cell.append(mark);
+      }
+    }
+    return table;
+  }
+  async function changeHabit(op, h, args) {
+    await call(op, { habit: h.id, ...args });
+    await refreshHome();
+    if (page === 'habits' && !chat && !$('habitEditor')) draw();
+  }
+  function habitCard(h) {
+    const owner = h.owner === idOf(),
+      together = h.mode === 'together',
+      pending = h.data.status === 'invited';
+    const partner = home.people.find(
+      (p) => p.id === (owner ? h.peer : h.owner),
+    ) || { id: owner ? h.peer : h.owner, name: 'Partner' };
+    const card = el('article', null, 'habit-card');
+    const header = el('header'),
+      info = el('div');
+    info.append(
+      el(
+        'small',
+        together ? 'Practice together' : reportLabel(h.period) + ' report',
+      ),
+      el('h4', h.data.title),
+    );
+    header.append(info, avatar(partner));
+    card.append(header);
+    card.append(
+      el(
+        'p',
+        pending
+          ? (owner ? 'Invitation sent to ' : 'Invitation from ') + partner.name
+          : (together ? 'With ' : owner ? 'Reporting to ' : 'Reports from ') +
+              partner.name,
+        'habit-partner',
+      ),
+    );
+    const actions = el('div', null, 'habit-actions');
+    const action = (text, op) => button(text, () => changeHabit(op, h));
+    if (pending && !owner) {
+      const accept = action('Accept invitation', 'habitAccept');
+      accept.classList.add('btn-primary');
+      actions.append(accept, action('Decline', 'habitDecline'));
+    } else if (!pending) {
+      if (home.habitsVersion >= 2 && (owner || together))
+        card.append(weekGrid(h, together ? [home.me, partner] : [home.me]));
+      if (owner || together) {
+        const checked = h.checks?.some(
+          (c) => c.user === idOf() && c.day === home.today,
+        );
+        const toggle = action(
+          checked ? 'Undo today’s check-in' : 'Check in today',
+          checked ? 'uncheck' : 'check',
+        );
+        toggle.classList.add(checked ? 'habit-checked' : 'btn-primary');
+        actions.append(toggle);
+      }
+      if (!together && h.due) {
+        const when = new Date(h.due).toLocaleString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZone: 'UTC',
+        });
+        card.append(el('p', 'Next report · ' + when + ' UTC', 'habit-help'));
+      }
+      actions.append(
+        button('Message partner', () => openChat(h.room, partner.name)),
+      );
+    }
+    card.append(actions);
+    if (home.habitsVersion >= 2 && (owner || !pending)) {
+      const menu = el('details', null, 'habit-manage');
+      menu.append(
+        el('summary', pending ? 'Invitation options' : 'Manage habit'),
+      );
+      if (!pending && owner && !together) {
+        const frequency = choice(
+          [
+            ['daily', 'Daily'],
+            ['weekly', 'Weekly'],
+          ],
+          'Report cadence',
+        );
+        frequency.value = h.period === DAY ? 'daily' : 'weekly';
+        menu.append(
+          habitField('Report cadence', frequency),
+          button('Save cadence', () =>
+            changeHabit('habitCadence', h, { period: frequency.value }),
+          ),
+        );
+      }
+      const confirm = el('div', null, 'habit-confirm');
+      confirm.hidden = true;
+      const end = button(
+        pending ? 'Cancel invitation' : 'End shared habit',
+        () => {
+          confirm.hidden = false;
+        },
+      );
+      confirm.append(
+        el(
+          'p',
+          pending
+            ? 'Withdraw this invitation?'
+            : 'End this habit for both people? Your planner task stays in place.',
+        ),
+        action(pending ? 'Withdraw invitation' : 'End for both', 'habitStop'),
+        button('Keep habit', () => {
+          confirm.hidden = true;
+        }),
+      );
+      menu.append(end, confirm);
+      card.append(menu);
+    }
+    return card;
+  }
+  function drawHabits() {
+    const box = group('Your habits');
+    box.classList.add('habit-board');
+    const create = button('＋ New habit', habitEditor);
+    create.classList.add('btn-primary');
+    box.append(create);
+    const invites = home.habits.filter((h) => h.data.status === 'invited');
+    const active = home.habits.filter((h) => h.data.status !== 'invited');
+    for (const [heading, items] of [
+      ['Invitations', invites],
+      ['Active habits', active],
+    ]) {
+      if (items.length)
+        box.append(
+          el('h4', heading + ' · ' + items.length, 'habit-section'),
+          ...items.map(habitCard),
+        );
+    }
+    if (!home.habits.length) {
+      box.append(
+        el(
+          'p',
+          'Start a habit with a friend, or send them regular progress reports.',
+          'empty-inbox',
+        ),
+      );
+    }
+    if (!(home.habitsVersion >= 2))
+      box.append(
+        el(
+          'p',
+          'Invitation controls and the seven-day history become available when the sync service is updated.',
+          'habit-help',
+        ),
+      );
+  }
   function draw() {
     if (!home) return;
     chat = '';
     content.replaceChildren();
     status('');
-    if (page === 'people') {
+    panelTitle(page === 'habits');
+    $('socialDialog').dataset.page = page;
+    $('socialDialog').classList.remove('in-thread');
+    for (const tab of ['inbox', 'people', 'rooms', 'habits'])
+      $(tab + 'Tab').setAttribute('aria-pressed', String(page === tab));
+    if (page === 'inbox') {
+      const box = group('Conversations'),
+        query = el('input');
+      query.id = 'messageSearch';
+      query.type = 'search';
+      query.placeholder = 'Search conversations';
+      query.setAttribute('aria-label', query.placeholder);
+      const list = el('div', null, 'inbox-list');
+      box.append(query, list);
+      function show() {
+        list.replaceChildren();
+        for (const r of home.rooms
+          .filter((r) => r.accepted)
+          .sort((a, b) => (b.at || 0) - (a.at || 0))) {
+          const title = conversationName(r);
+          if (!title.toLowerCase().includes(query.value.toLowerCase()))
+            continue;
+          const person =
+            r.kind === 'dm'
+              ? friends().find((p) => r.id.split('.').includes(p.id))
+              : null;
+          const row = contactRow(
+            title,
+            r.preview ||
+              { dm: 'Direct message', list: 'List chat', group: 'Group chat' }[
+                r.kind
+              ],
+            person,
+            () => openChat(r.id, title),
+            r.at
+              ? new Date(r.at).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                })
+              : '',
+          );
+          row.classList.toggle('unread', !!r.unread);
+          list.append(row);
+        }
+        if (!list.children.length)
+          list.append(
+            el(
+              'p',
+              query.value
+                ? 'No matching conversations.'
+                : 'Your conversations will appear here.',
+              'empty-inbox',
+            ),
+            button('New conversation', composeConversation),
+          );
+      }
+      query.oninput = show;
+      show();
+    } else if (page === 'people') {
       const g = group('Friends');
       g.append(
         button('Copy my profile link', async () => status(await shareLink())),
@@ -668,8 +1290,10 @@
           let room = list.sharedRoom;
           if (!room) {
             const data = wire(list);
+            data.roomView = planner.view(list);
             room = await call('share', { data });
             remember(room, { data, rev: 0 });
+            list.roomView = data.roomView;
             list.sharedRoom = room;
             planner.save();
           }
@@ -694,69 +1318,7 @@
         mine.append(line);
       }
     } else {
-      const g = group('Share a habit'),
-        list = planner.list();
-      const habit = choice(
-        list.rows
-          .filter((r) => r.habit)
-          .map((r) => [r.id, r.text || r.completedText || 'Habit']),
-        'Habit',
-      );
-      const peer = friendSelect(),
-        mode = choice(
-          [
-            ['together', 'Practice together'],
-            ['report', 'Send progress reports'],
-          ],
-          'Sharing mode',
-        ),
-        period = choice(
-          [
-            ['daily', 'Daily report'],
-            ['weekly', 'Weekly report'],
-          ],
-          'Report frequency',
-        );
-      g.append(
-        habit,
-        peer,
-        mode,
-        period,
-        button('Share habit', async () => {
-          if (!peer.value || !habit.value)
-            throw Error('Choose a marked habit and a friend first.');
-          await call('habit', {
-            row: habit.value,
-            title: habit.selectedOptions[0].text,
-            peer: peer.value,
-            mode: mode.value,
-            period: period.value,
-          });
-          await refreshHome();
-          draw();
-        }),
-      );
-      for (const h of home.habits) {
-        const line = el('div', null, 'social-line');
-        line.append(
-          el(
-            'span',
-            h.data.title +
-              ' · ' +
-              (h.mode === 'report'
-                ? (h.period === 86400000 ? 'daily' : 'weekly') + ' report'
-                : 'together'),
-          ),
-        );
-        if (h.mode === 'together' || h.owner === idOf())
-          line.append(
-            button('Check in today', async () => {
-              await call('check', { habit: h.id });
-              status('Check-in saved.');
-            }),
-          );
-        g.append(line);
-      }
+      drawHabits();
     }
   }
   async function shareLink() {
@@ -767,8 +1329,7 @@
       await navigator.clipboard.writeText(url.href);
       return 'Profile link copied.';
     } catch {
-      prompt('Copy your profile link', url.href);
-      return 'Profile published.';
+      return 'Copy this profile link: ' + url.href;
     }
   }
   $('shareProfile').onclick = async () => {
@@ -808,8 +1369,13 @@
       $('publicStatus').textContent = e.message;
     }
   }
-  $('communityBtn').onclick = async () => {
-    $('socialDialog').showModal();
+  async function openPanel(section = 'inbox') {
+    launchMessenger();
+    panelTitle(section === 'habits');
+    $('socialDialog').dataset.page = section;
+    page = section;
+    chat = '';
+    $('socialDialog').classList.remove('in-thread');
     content.replaceChildren();
     status('Loading…');
     try {
@@ -820,14 +1386,42 @@
       status(e.message);
       if (!plannerAccounts.session())
         content.append(
-          button('Open Account', () => {
+          button('Open Profile', () => {
             $('socialDialog').close();
             $('accountBtn').click();
           }),
         );
     }
+  }
+  $('communityBtn').onclick = () => openPanel();
+  $('navHabits').onclick = () => openPanel('habits');
+  $('closeMessenger').onclick = () => $('socialDialog').close();
+  $('socialDialog').addEventListener('close', () => {
+    chat = '';
+    chatSeq++;
+    document.body.classList.remove('messenger-open');
+  });
+  $('newChat').onclick = () => {
+    $('socialDialog').classList.remove('in-thread');
+    composeConversation();
   };
-  for (const tab of ['people', 'rooms', 'habits'])
+  $('profileCompose').onclick = async () => {
+    await openPanel();
+    if (home) composeConversation();
+  };
+  $('profileInbox').onclick = () => $('communityBtn').click();
+  $('accountBtn').addEventListener('click', async () => {
+    profileContacts();
+    if (session) {
+      try {
+        await refreshHome();
+        profileContacts();
+      } catch (e) {
+        $('profileNetwork').append(el('p', e.message));
+      }
+    }
+  });
+  for (const tab of ['inbox', 'people', 'rooms', 'habits'])
     $(tab + 'Tab').onclick = () => {
       page = tab;
       draw();
@@ -837,7 +1431,14 @@
     if (match && root) viewProfile(match[1]);
   }
   window.addEventListener('hashchange', profileRoute);
-  window.dominoSocial = { publish };
+  window.dominoSocial = {
+    publish,
+    async openLists() {
+      await openPanel('rooms');
+    },
+    owns: (room) =>
+      !!home && home.rooms.some((r) => r.id === room && r.owner === home.me.id),
+  };
   profileRoute();
   reset();
 

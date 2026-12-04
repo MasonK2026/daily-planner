@@ -6,6 +6,17 @@ function check(ok, message, status = 400) {
 const uuid = () => crypto.randomUUID();
 const now = () => Date.now();
 const json = JSON.stringify;
+const DAY = 86400000;
+const utcDay = (time) => new Date(time).toISOString().slice(0, 10);
+const nextReport = (period) => Math.floor(now() / DAY) * DAY + period;
+const activeHabit = "COALESCE(json_extract(data,'$.status'),'active')='active'";
+function habitPeriod(frequency) {
+  check(
+    ['daily', 'weekly'].includes(frequency),
+    'Choose daily or weekly reports.',
+  );
+  return frequency === 'daily' ? DAY : 7 * DAY;
+}
 const profilePhoto = (value) =>
   typeof value === 'string' &&
   value.length < 100000 &&
@@ -195,13 +206,44 @@ export class Community extends DurableObject {
         return {
           me: this.profile(id),
           people,
-          rooms,
+          rooms: rooms.map((room) => {
+            const last = this.one(
+              'SELECT sender,at,data FROM messages WHERE room=? ORDER BY at DESC,rowid DESC LIMIT 1',
+              room.id,
+            );
+            if (!last || !room.accepted) return room;
+            const seen = this.one(
+              'SELECT seen FROM members WHERE room=? AND user=?',
+              room.id,
+              id,
+            ).seen;
+            return {
+              ...room,
+              at: last.at,
+              unread: last.sender !== id && last.at > seen,
+              preview: JSON.parse(last.data).text || 'GIF',
+            };
+          }),
           colleagues,
+          groups: true,
+          habitsVersion: 2,
+          today: utcDay(now()),
           habits: this.all(
-            'SELECT * FROM habits WHERE owner=? OR peer=?',
+            "SELECT * FROM habits WHERE (owner=? OR peer=?) AND COALESCE(json_extract(data,'$.status'),'active')!='ended' ORDER BY rowid DESC",
             id,
             id,
-          ).map((r) => ({ ...r, data: JSON.parse(r.data) })),
+          ).map((h) => ({
+            ...h,
+            data: JSON.parse(h.data),
+            checks:
+              h.mode === 'report' && id === h.peer
+                ? []
+                : this.all(
+                    'SELECT user,day FROM checks WHERE habit=? AND day>=? ORDER BY day',
+                    h.id,
+                    utcDay(now() - 6 * DAY),
+                  ),
+          })),
         };
       }
       case 'profile': {
@@ -245,6 +287,34 @@ export class Community extends DurableObject {
           this.db.exec('INSERT OR IGNORE INTO friends VALUES(?,?,0)', id, peer);
         this.notify([peer], { type: 'home' });
         return true;
+      }
+      case 'group': {
+        const name = String(b.name || '').trim(),
+          peers = Array.from(new Set(b.peers || []));
+        check(
+          name && name.length <= 80 && peers.length >= 2 && peers.length <= 30,
+          'Name the group and choose 2–30 friends.',
+        );
+        check(
+          peers.every((p) => typeof p === 'string' && this.friends(id, p)),
+          'Group members must be your friends.',
+          403,
+        );
+        const rid = uuid();
+        this.db.exec(
+          "INSERT INTO rooms VALUES(?,'group',?,?,0)",
+          rid,
+          id,
+          json({ name }),
+        );
+        for (const member of [id, ...peers])
+          this.db.exec(
+            'INSERT INTO members(room,user,accepted) VALUES(?,?,1)',
+            rid,
+            member,
+          );
+        this.notify(peers, { type: 'home' });
+        return rid;
       }
       case 'dm':
         check(this.friends(id, peer), 'Become friends first.', 403);
@@ -306,11 +376,31 @@ export class Community extends DurableObject {
       case 'edit': {
         this.membership(id, room);
         const record = this.one(
-          "SELECT data,rev FROM rooms WHERE id=? AND kind='list'",
+          "SELECT data,rev,owner FROM rooms WHERE id=? AND kind='list'",
           room,
         );
         check(record, 'List unavailable.', 404);
         if (b.op === 'edit' && record.rev === b.rev) {
+          const current = JSON.parse(record.data);
+          if (data.roomView === undefined) data.roomView = current.roomView;
+          if (data.roomView !== undefined) {
+            check(
+              typeof data.roomView?.taskOnly === 'boolean' &&
+                ['comfortable', 'compact'].includes(data.roomView.spacing),
+              'Invalid list view.',
+            );
+            const previous = current.roomView || {
+              taskOnly: false,
+              spacing: 'comfortable',
+            };
+            check(
+              record.owner === id ||
+                (data.roomView.taskOnly === previous.taskOnly &&
+                  data.roomView.spacing === previous.spacing),
+              'Only the list owner can change its layout.',
+              403,
+            );
+          }
           validateList(data);
           check(data.id === JSON.parse(record.data).id, 'Invalid list.');
           this.db.exec(
@@ -408,17 +498,22 @@ export class Community extends DurableObject {
         return true;
       }
       case 'habit': {
+        check(this.friends(id, peer), 'Choose a friend first.', 403);
+        check(['together', 'report'].includes(b.mode), 'Choose how to share.');
+        const title = String(b.title || '').trim();
         check(
-          this.friends(id, peer) && ['together', 'report'].includes(b.mode),
-          'Choose a friend and a habit.',
+          title && title.length <= 150,
+          'Use a habit name of 1–150 characters.',
         );
-        const title = String(b.title || '')
-          .trim()
-          .slice(0, 150);
-        check(title, 'Name the habit.');
         const hid = uuid(),
-          interval = b.period === 'weekly' ? 604800000 : 86400000,
           dm = this.dm(id, peer);
+        const period = habitPeriod(b.period || 'daily');
+        const details = {
+          title,
+          row: String(b.row || '').slice(0, 120),
+          list: String(b.list || '').slice(0, 120),
+          status: 'invited',
+        };
         this.db.exec(
           'INSERT INTO habits VALUES(?,?,?,?,?,?,?,?)',
           hid,
@@ -426,37 +521,111 @@ export class Community extends DurableObject {
           peer,
           dm,
           b.mode,
-          interval,
-          now() + interval,
-          json({ title, row: b.row || '' }),
+          period,
+          0,
+          json(details),
         );
-        this.message(dm, id, { text: 'Shared habit: ' + title, reactions: {} });
-        this.notify([peer], { type: 'home' });
-        return true;
+        this.message(dm, id, {
+          text:
+            'Habit invitation · ' + title + '. Open Shared habits to respond.',
+          reactions: {},
+        });
+        this.notify([id, peer], { type: 'home' });
+        return hid;
       }
-      case 'check': {
-        const h = this.one('SELECT * FROM habits WHERE id=?', b.habit);
-        check(
-          h && (h.owner === id || (h.peer === id && h.mode === 'together')),
-          'Habit unavailable.',
-          403,
+      case 'habitAccept':
+      case 'habitDecline':
+      case 'habitStop':
+      case 'habitCadence':
+      case 'check':
+      case 'uncheck': {
+        const h = this.one(
+          'SELECT * FROM habits WHERE id=?',
+          String(b.habit || ''),
         );
-        const day = new Date().toISOString().slice(0, 10);
-        if (
-          !this.one(
-            'SELECT 1 FROM checks WHERE habit=? AND user=? AND day=?',
+        check(h && [h.owner, h.peer].includes(id), 'Habit unavailable.', 403);
+        const details = JSON.parse(h.data),
+          status = details.status || 'active';
+        check(status !== 'ended', 'This habit has ended.', 409);
+        if (b.op === 'habitAccept' || b.op === 'habitDecline') {
+          check(
+            id === h.peer && status === 'invited',
+            'Invitation unavailable.',
+            403,
+          );
+          const accepted = b.op === 'habitAccept';
+          details.status = accepted ? 'active' : 'ended';
+          this.db.exec(
+            'UPDATE habits SET data=?,due=? WHERE id=?',
+            json(details),
+            nextReport(h.period),
             h.id,
-            id,
-            day,
-          )
-        ) {
-          this.db.exec('INSERT INTO checks VALUES(?,?,?)', h.id, id, day);
-          if (h.mode === 'together')
-            this.message(h.room, id, {
-              text: 'Checked in: ' + JSON.parse(h.data).title,
-              reactions: {},
-            });
+          );
+          this.message(h.room, id, {
+            text:
+              (accepted ? 'Joined habit · ' : 'Declined habit · ') +
+              details.title,
+            reactions: {},
+          });
+        } else if (b.op === 'habitStop') {
+          check(
+            status === 'active' || id === h.owner,
+            'Invitation unavailable.',
+            403,
+          );
+          details.status = 'ended';
+          this.db.exec(
+            'UPDATE habits SET data=? WHERE id=?',
+            json(details),
+            h.id,
+          );
+          this.message(h.room, id, {
+            text:
+              (status === 'invited'
+                ? 'Canceled invitation · '
+                : 'Ended shared habit · ') + details.title,
+            reactions: {},
+          });
+        } else {
+          check(status === 'active', 'Accept the invitation first.', 409);
+          if (b.op === 'habitCadence') {
+            check(
+              id === h.owner && h.mode === 'report',
+              'Only the habit owner sets reports.',
+              403,
+            );
+            const period = habitPeriod(b.period);
+            if (period !== h.period)
+              this.db.exec(
+                'UPDATE habits SET period=?,due=? WHERE id=?',
+                period,
+                nextReport(period),
+                h.id,
+              );
+          } else {
+            check(
+              h.mode === 'together' || id === h.owner,
+              'Only the habit owner checks in for a progress report.',
+              403,
+            );
+            const today = utcDay(now());
+            if (b.op === 'check')
+              this.db.exec(
+                'INSERT OR IGNORE INTO checks VALUES(?,?,?)',
+                h.id,
+                id,
+                today,
+              );
+            else
+              this.db.exec(
+                'DELETE FROM checks WHERE habit=? AND user=? AND day=?',
+                h.id,
+                id,
+                today,
+              );
+          }
         }
+        this.notify([h.owner, h.peer], { type: 'home' });
         return true;
       }
       case 'ticket': {
@@ -476,34 +645,41 @@ export class Community extends DurableObject {
   }
   async schedule() {
     const due = this.one(
-      "SELECT MIN(due) due FROM habits WHERE mode='report'",
+      `SELECT MIN(due) due FROM habits WHERE mode='report' AND ${activeHabit}`,
     )?.due;
     if (due) await this.ctx.storage.setAlarm(due);
+    else await this.ctx.storage.deleteAlarm();
   }
   async alarm() {
     this.ctx.storage.transactionSync(() => {
       for (const h of this.all(
-        "SELECT * FROM habits WHERE mode='report' AND due<=?",
+        `SELECT * FROM habits WHERE mode='report' AND due<=? AND ${activeHabit}`,
         now(),
       )) {
-        const start = new Date(h.due - h.period).toISOString().slice(0, 10);
+        const end = utcDay(h.due),
+          start = utcDay(h.due - h.period);
         const n = this.one(
-          'SELECT COUNT(*) n FROM checks WHERE habit=? AND user=? AND day>=?',
+          'SELECT COUNT(*) n FROM checks WHERE habit=? AND user=? AND day>=? AND day<?',
           h.id,
           h.owner,
           start,
+          end,
         ).n;
         this.message(h.room, h.owner, {
           text:
             JSON.parse(h.data).title +
             ' · ' +
             n +
-            ' check-in(s) this reporting period.',
+            (n === 1 ? ' check-in' : ' check-ins') +
+            ' · ' +
+            start +
+            (h.period > DAY ? ' to ' + utcDay(h.due - DAY) : '') +
+            ' (UTC).',
           reactions: {},
         });
         this.db.exec(
           'UPDATE habits SET due=? WHERE id=?',
-          now() + h.period,
+          Math.floor(h.due / DAY) * DAY + h.period,
           h.id,
         );
       }

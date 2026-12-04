@@ -297,6 +297,14 @@
     link.href = key === 'email' ? 'mailto:' + creator[key] : creator[key];
     $('creatorCard').append(link);
   }
+  $('profileEdit').onclick=()=>{
+    $('accountDialog').close();
+    $('preferencesBtn').click();
+    pane('profile');
+  };
+  function renderOwnCard(){ $('profileOverview').replaceChildren(card(localProfile())); }
+  $('accountBtn').addEventListener('click',renderOwnCard);
+  window.addEventListener('planner-account-update',()=>{if($('accountDialog').open)renderOwnCard();});
   $('toolsClose').onclick = () => $('mobileTools').click();
   system.addEventListener('change', theme);
   window.addEventListener('domino-render', theme);

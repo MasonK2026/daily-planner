@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Bebas+Neue&family=Inter:wght@400;500;600;700&family=Oswald:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css" /><link rel="stylesheet" href="domino.css">
+  <link rel="stylesheet" href="styles.css" /><link rel="stylesheet" href="domino.css"><link rel="stylesheet" href="workspace.css">
 </head>
 <body>
   <!-- Floating Button to Restore Collapsed Top Menu (Only visible when top menu is collapsed) -->
@@ -40,8 +40,8 @@
       </div>
 
       <button id="preferencesBtn" type="button" class="btn">Settings</button>
-      <button id="communityBtn" class="btn" type="button">People &amp; chat</button>
-      <button id="accountBtn" type="button" class="btn">Account</button>
+      <button id="communityBtn" class="btn" type="button">Messages</button>
+      <button id="accountBtn" type="button" class="btn">Profile</button>
       <button id="mobileTools" type="button" class="btn mobile-tools" aria-expanded="false" aria-controls="toolShelf">Planner Tools</button>
       <!-- Undo / Redo & Primary Actions -->
       <div class="toolbar-actions">
@@ -112,7 +112,13 @@
       </div>
     </div>
 
-    <aside id="toolShelf" hidden aria-label="Planner Tools"><header><strong>Planner Tools</strong><button id="toolsClose" class="btn" aria-label="Close tools">×</button></header></aside>
+    <aside id="toolShelf" hidden aria-label="Planner Tools">
+      <header class="shelf-brand"><img src="assets/domino.png" alt=""><strong>domino</strong><button id="toolsClose" class="btn" aria-label="Collapse planner tools">‹</button></header>
+      <nav id="shelfNav" aria-label="Workspace"><button id="navPlanner">Planner</button><button id="navHabits">Shared habits</button><button id="navMessages">Messages</button><button id="navProfile">Profile</button></nav>
+      <section class="shelf-lists"><header><h2>Your lists</h2><button id="shelfNew" aria-label="Create list">＋</button></header><div id="shelfTabs"></div></section>
+      <section class="shelf-controls"><h2>Planner tools</h2><div id="shelfGroups"></div></section>
+      <footer><button id="shelfSettings">Settings</button></footer>
+    </aside>
     <!-- Multiple To-Do Lists Tab Bar & Week Range Helpers -->
     <div class="lists-tab-bar" role="navigation" aria-label="To-Do Lists">
       <div class="lists-tabs-scroll" id="listsTabContainer" role="tablist">
@@ -178,7 +184,7 @@
               type="text"
               id="weekInput"
               class="week-input"
-              placeholder=""
+              placeholder="Set week"
               autocomplete="off"
               spellcheck="false"
               aria-label="Week label or 7-day date range"
@@ -196,6 +202,9 @@
           </div>
         </div>
 
+        <div class="list-command no-print"><div class="progress-caption"><span id="listProgressText"></span><progress id="listProgress" aria-label="Tasks complete" max="1" value="0"></progress></div>
+          <div class="view-switch" role="group" aria-label="List layout"><button data-list-view="sheet">Sheet</button><button data-list-view="tasks">Task list</button></div>
+          <button id="shareListTop" class="btn">Share list</button></div>
         <!-- MAIN PLANNER GRID TABLE -->
         <div class="table-container">
           <table class="todo-grid" id="todoGrid" role="grid" aria-label="To-Do List Tasks and Weekly Tracker">
@@ -220,18 +229,18 @@
                 <th scope="col" class="day-header" data-day-col="5" tabindex="0" title="Saturday — Click to check off day & black out column">S</th>
                 <th scope="col" class="day-header" data-day-col="6" tabindex="0" title="Sunday — Click to check off day & black out column">S</th>
                 <th scope="col" rowspan="2" class="task-column-header">
-                  TO-DOs / APPOINTMENTS / EVENTS / HABITS / ROUTINES
+                  Tasks
                 </th>
               </tr>
               <!-- Header Row 2: 7 Sub-cells under the Day Letters (for day dates/numbers) -->
               <tr class="grid-header-row-2" id="dayDatesRow">
-                <th class="day-subcell" data-day-col="0"><input type="text" class="day-date-input" data-day-index="0" maxlength="6" aria-label="Day 1 date or note" /></th>
-                <th class="day-subcell" data-day-col="1"><input type="text" class="day-date-input" data-day-index="1" maxlength="6" aria-label="Day 2 date or note" /></th>
-                <th class="day-subcell" data-day-col="2"><input type="text" class="day-date-input" data-day-index="2" maxlength="6" aria-label="Day 3 date or note" /></th>
-                <th class="day-subcell" data-day-col="3"><input type="text" class="day-date-input" data-day-index="3" maxlength="6" aria-label="Day 4 date or note" /></th>
-                <th class="day-subcell" data-day-col="4"><input type="text" class="day-date-input" data-day-index="4" maxlength="6" aria-label="Day 5 date or note" /></th>
-                <th class="day-subcell" data-day-col="5"><input type="text" class="day-date-input" data-day-index="5" maxlength="6" aria-label="Day 6 date or note" /></th>
-                <th class="day-subcell" data-day-col="6"><input type="text" class="day-date-input" data-day-index="6" maxlength="6" aria-label="Day 7 date or note" /></th>
+                <th class="day-subcell" data-day-col="0"><input type="text" class="day-date-input" placeholder="M/D" data-day-index="0" maxlength="6" aria-label="Day 1 date or note" /></th>
+                <th class="day-subcell" data-day-col="1"><input type="text" class="day-date-input" placeholder="M/D" data-day-index="1" maxlength="6" aria-label="Day 2 date or note" /></th>
+                <th class="day-subcell" data-day-col="2"><input type="text" class="day-date-input" placeholder="M/D" data-day-index="2" maxlength="6" aria-label="Day 3 date or note" /></th>
+                <th class="day-subcell" data-day-col="3"><input type="text" class="day-date-input" placeholder="M/D" data-day-index="3" maxlength="6" aria-label="Day 4 date or note" /></th>
+                <th class="day-subcell" data-day-col="4"><input type="text" class="day-date-input" placeholder="M/D" data-day-index="4" maxlength="6" aria-label="Day 5 date or note" /></th>
+                <th class="day-subcell" data-day-col="5"><input type="text" class="day-date-input" placeholder="M/D" data-day-index="5" maxlength="6" aria-label="Day 6 date or note" /></th>
+                <th class="day-subcell" data-day-col="6"><input type="text" class="day-date-input" placeholder="M/D" data-day-index="6" maxlength="6" aria-label="Day 7 date or note" /></th>
               </tr>
             </thead>
             <tbody id="todoTableBody">
@@ -252,30 +261,29 @@
 
         <!-- BOTTOM LEGEND: KEYS -->
         <footer class="sheet-footer" aria-label="Legend Keys">
-          <div class="keys-label">KEYS:</div>
+          <div class="keys-label">Day marks</div>
           <div class="keys-grid">
-            <div class="key-item" data-key-symbol="•" title="Click to use '•' stamp brush">
+            <button type="button" class="key-item" data-key-symbol="•" title="Click to use '•' stamp brush">
               <span class="key-symbol key-bullet">•</span>
-              <span class="key-text">TO ACTION</span>
-            </div>
-            <div class="key-item" data-key-symbol=">" title="Click to use '>' stamp brush">
+              <span class="key-text">To do</span>
+            </button>
+            <button type="button" class="key-item" data-key-symbol=">" title="Click to use '>' stamp brush">
               <span class="key-symbol key-arrow">&gt;</span>
-              <span class="key-text">MOVE TO NEXT DAY / WEEK</span>
-            </div>
-            <div class="key-item" data-key-symbol="X" title="Click to use 'X' stamp brush">
+              <span class="key-text">Move forward</span>
+            </button>
+            <button type="button" class="key-item" data-key-symbol="X" title="Click to use 'X' stamp brush">
               <span class="key-symbol key-x">X</span>
-              <span class="key-text">COMPLETED</span>
-            </div>
-            <div class="key-item" data-key-symbol="—" title="Click to use '—' stamp brush">
+              <span class="key-text">Completed</span>
+            </button>
+            <button type="button" class="key-item" data-key-symbol="—" title="Click to use '—' stamp brush">
               <span class="key-symbol key-dash">—</span>
-              <span class="key-text">NO NEED TO ACTION ANYMORE</span>
-            </div>
+              <span class="key-text">No action needed</span>
+            </button>
           </div>
         </footer>
       </article>
 
-      <!-- Container for printing all lists at once when user chooses "Print All Lists" -->
-      <div id="printAllListsContainer" class="print-only" aria-hidden="true"></div>
+
     </div>
 
     <!-- Collapsible Task History Log Drawer (Hidden in print) -->
@@ -628,7 +636,7 @@
       <label><input id="game" type="checkbox"> Earn XP and show rank badges</label>
     </section>
     <section id="plannerPane" class="settings-pane" hidden><p>Choose how much space each desktop row uses. Pin individual shortcuts from any row’s Actions menu.</p>
-    <label class="view-choice"><input id="taskOnly" type="checkbox"> Show task rows only</label><p>Start with one row and add tasks as you need them. Turn this off for the full weekly sheet.</p><label>Row spacing <select id="spacing"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+    <p id="viewOwnerNote" hidden>The list owner manages the shared layout.</p><label class="view-choice"><input id="taskOnly" type="checkbox"> Show task rows only</label><p>Start with one row and add tasks as you need them. Turn this off for the full weekly sheet.</p><label>Row spacing <select id="spacing"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
     <button id="replayTour" class="btn">Walk through planner</button></section>
     <section id="profilePane" class="settings-pane" hidden><div id="myCard"></div><form id="editProfile">
       <label>Display name<input id="displayName" required maxlength="60"></label><label>Profile picture<input id="photoFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
@@ -636,14 +644,18 @@
       <button id="shareProfile" class="btn">Publish &amp; copy profile link</button><p id="profileStatus" role="status"></p></section>
     <section id="aboutPane" class="settings-pane" hidden><h3>About domino</h3><div id="creatorCard"></div></section>
   </dialog>
-  <dialog id="socialDialog" class="planner-dialog"><header class="panel-head"><h2>People &amp; chat</h2><button class="btn" onclick="this.closest('dialog').close()">Close</button></header>
-    <nav class="settings-tabs"><button id="peopleTab">People</button><button id="roomsTab">Shared lists</button><button id="habitsTab">Shared habits</button></nav>
+  <dialog id="socialDialog" class="messenger" aria-labelledby="messengerHeading">
+    <header class="messenger-head"><span class="messenger-glyph" id="messengerGlyph" aria-hidden="true"></span><h2 id="messengerHeading">Messages</h2><button id="newChat" title="New conversation" aria-label="New conversation">＋</button><button id="closeMessenger" aria-label="Close messages">×</button></header>
+    <nav class="messenger-tabs"><button id="inboxTab">Inbox</button><button id="peopleTab">Friends</button><button id="roomsTab">Lists</button><button id="habitsTab">Habits</button></nav>
     <p id="socialStatus" role="status"></p><section id="socialContent"></section></dialog>
   <dialog id="publicProfile" class="planner-dialog"><form method="dialog"><button class="btn">Close</button></form><div id="publicCard"></div><button id="befriend" class="btn">Add friend</button><p id="publicStatus"></p></dialog>
   <div id="liveCursors" aria-hidden="true"></div>
   <dialog id="accountDialog">
-    <form method="dialog"><button class="btn" aria-label="Close account dialog">Close</button></form>
-    <h2>Planner account</h2>
+    <header class="profile-heading"><h2>Profile</h2><button type="button" class="icon-close" onclick="this.closest('dialog').close()" aria-label="Close profile">×</button></header>
+    <div id="profileOverview"></div>
+    <div class="profile-actions"><button class="btn" id="profileEdit">Edit profile</button><button class="btn" id="profileInbox">Inbox</button><button class="btn" id="profileCompose">New chat</button></div>
+    <section class="profile-network"><h3>Friends &amp; conversations</h3><div id="profileNetwork"></div></section>
+    <details id="accessSection"><summary>Sign-in &amp; sync</summary>
     <p id="accountStatus" role="status"></p>
     <form id="phoneForm"><label>Mobile number (with country code)<input id="phoneNumber" type="tel" autocomplete="tel" placeholder="+1…" required></label><div id="recaptcha"></div>
     <label id="codeLabel" hidden>SMS code<input id="smsCode" autocomplete="one-time-code" inputmode="numeric"></label><button id="phoneSubmit" class="btn btn-primary">Send code</button><small id="phoneHint"></small></form>
@@ -672,6 +684,7 @@
       <button id="useRemote" class="btn">Use online version</button>
       <button id="useLocal" class="btn">Use this device’s version</button>
     </section>
+    </details>
   </dialog>
   <script src="sync-config.js" defer></script>
   <script src="accounts.js" defer></script>
@@ -679,5 +692,7 @@
   <script src="about.js" defer></script>
   <script src="domino.js" defer></script>
   <script src="community.js" defer></script>
+  <script src="workspace.js" defer></script>
+  <div id="printAllListsContainer" class="print-only"></div>
 </body>
 </html>

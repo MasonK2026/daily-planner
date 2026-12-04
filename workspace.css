@@ -1,0 +1,1244 @@
+@media screen {
+  :root {
+    --rail: 248px;
+    --panel: clamp(370px, 34vw, 500px);
+    --line: color-mix(in srgb, var(--ink) 13%, var(--card));
+    --wash: color-mix(in srgb, var(--accent) 5%, var(--card));
+    --radius: 16px;
+  }
+  body {
+    background: var(--ground);
+    min-height: 100dvh;
+  }
+  button,
+  a,
+  input,
+  textarea,
+  select,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible,
+  summary:focus-visible,
+  a:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 60%, #ad9bff);
+    outline-offset: 3px;
+  }
+  body
+    :is(
+      input:not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='hidden'],
+        [type='range']
+      ),
+      textarea,
+      select
+    ) {
+    appearance: none;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background-color: var(--wash);
+    color: var(--ink);
+    padding: 10px 12px;
+    font: 500 0.94rem/1.3 var(--face);
+    outline: none;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  body :is(input, textarea, select):focus-visible {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 17%, transparent);
+  }
+  body select,
+  body .week-picker select,
+  body .toolbar-select,
+  body #guide select {
+    appearance: none;
+    padding: 9px 34px 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background-color: var(--wash);
+    color: var(--ink);
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--muted) 51%),
+      linear-gradient(135deg, var(--muted) 51%, transparent 50%);
+    background-position:
+      calc(100% - 17px) 52%,
+      calc(100% - 12px) 52%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  body :is(input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--accent);
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+  }
+  input::file-selector-button {
+    border: none;
+    background: var(--accent);
+    color: var(--on);
+    border-radius: 7px;
+    padding: 7px 10px;
+    cursor: pointer;
+  }
+  body .btn {
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--card);
+    color: var(--ink);
+    font-weight: 600;
+    min-height: 35px;
+    padding: 7px 12px;
+  }
+  body .btn-primary {
+    background: var(--accent);
+    color: var(--on);
+  }
+  body .app-toolbar {
+    background: var(--ground);
+    border: none;
+    box-shadow: none;
+  }
+  body .toolbar-top {
+    padding: 12px clamp(16px, 3vw, 44px);
+    min-height: 67px;
+    flex-wrap: nowrap;
+    gap: 7px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .toolbar-top .brand-group {
+    margin-right: auto;
+  }
+  .toolbar-top .brand-icon {
+    width: 34px;
+    height: 36px;
+  }
+  .toolbar-top .brand-icon img {
+    width: 38px;
+    height: 38px;
+  }
+  .toolbar-top .app-title {
+    font-size: 1.85rem;
+  }
+  .toolbar-top .save-indicator {
+    font-size: 0.72rem;
+  }
+  body .toolbar-top > .btn {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid transparent;
+    gap: 7px;
+  }
+  .toolbar-top > .btn:hover {
+    background: var(--wash);
+  }
+  body #mobileTools {
+    position: static;
+    order: -1;
+    bottom: auto;
+    left: auto;
+    padding: 8px;
+    background: var(--soft);
+    color: var(--ink);
+    border-radius: 10px;
+    font-size: 0;
+    gap: 0;
+    box-shadow: none;
+    min-width: 36px;
+  }
+  .app-toolbar .lists-tab-bar,
+  .app-toolbar .stats-strip {
+    display: none;
+  }
+  body #toolShelf:not([hidden]) {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 405;
+    display: flex;
+    gap: 0;
+    align-items: stretch;
+    width: var(--rail);
+    max-height: 100dvh;
+    border: 0;
+    border-right: 1px solid #ffffff12;
+    border-radius: 0;
+    background: #1f2025;
+    color: #fafafa;
+    padding: 0 15px 10px;
+    box-shadow: none;
+    scrollbar-color: #54545c #1f2025;
+    overflow-y: auto;
+  }
+  #toolShelf .shelf-brand {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    min-height: 82px;
+    gap: 8px;
+    padding: 12px 6px 15px;
+  }
+  .shelf-brand img {
+    width: 35px;
+    height: 42px;
+  }
+  .shelf-brand strong {
+    font:
+      800 2.05rem/0.9 Domino,
+      sans-serif;
+    letter-spacing: -0.085em;
+  }
+  #toolShelf #toolsClose {
+    margin-left: auto;
+    border: none;
+    color: #bdbec3;
+    background: #313239;
+    font-size: 20px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 1px;
+  }
+  #shelfNav {
+    display: grid;
+    gap: 4px;
+  }
+  #shelfNav button,
+  #shelfSettings {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: #e2e2e6;
+    padding: 12px 14px;
+    font: 550 0.95rem var(--face);
+    cursor: pointer;
+  }
+  #shelfNav #navPlanner {
+    background: #38393f;
+    color: white;
+  }
+  body.messenger-open #navMessages {
+    background: #47464d;
+  }
+  #shelfNav button:hover,
+  #shelfSettings:hover {
+    background: #303137;
+  }
+  #toolShelf .shelf-lists,
+  #toolShelf .shelf-controls {
+    border-top: 1px solid #ffffff16;
+    padding: 19px 0 17px;
+    margin-top: 16px;
+  }
+  #toolShelf .shelf-controls {
+    margin-top: 0;
+  }
+  #toolShelf .shelf-lists header {
+    padding: 0 8px;
+    min-height: 26px;
+  }
+  #toolShelf h2 {
+    font: 650 0.77rem var(--face);
+    color: #b9bac4;
+    letter-spacing: 0.035em;
+    margin: 0 0 8px 8px;
+  }
+  #toolShelf .shelf-lists h2 {
+    margin: 0;
+  }
+  #shelfNew {
+    border: none;
+    border-radius: 7px;
+    background: #32333a;
+    color: white;
+    min-width: 27px;
+    min-height: 27px;
+  }
+  #shelfTabs .lists-tabs-scroll {
+    display: grid;
+    gap: 4px;
+    overflow: visible;
+    max-height: none;
+    padding: 7px 0 0;
+  }
+  #shelfTabs .list-tab {
+    width: 100%;
+    background: transparent;
+    color: #dcdee4;
+    border: 0;
+    border-radius: 8px;
+    gap: 9px;
+    padding: 10px 12px;
+    text-align: left;
+    justify-content: flex-start;
+    min-width: 0;
+    white-space: normal;
+  }
+  #shelfTabs .list-tab.active {
+    background: #32333b;
+    color: #fff;
+  }
+  #shelfTabs .list-tab-count {
+    margin-left: auto;
+    background: #ffffff18;
+    color: #eee;
+  }
+  #shelfTabs .list-tab-dot {
+    outline: 1px solid #ffffff61;
+  }
+  body #shelfGroups details,
+  body #shelfGroups summary {
+    background: transparent;
+    color: #e5e6ed;
+    border: 0;
+    border-radius: 8px;
+  }
+  body #shelfGroups summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 9px;
+    font: 500 0.89rem var(--face);
+    list-style: none;
+    cursor: pointer;
+  }
+  #shelfGroups summary::-webkit-details-marker {
+    display: none;
+  }
+  #shelfGroups summary:after {
+    content: '›';
+    margin-left: auto;
+    font-size: 19px;
+    transition: transform 0.2s;
+  }
+  #shelfGroups details[open] > summary:after {
+    transform: rotate(90deg);
+  }
+  #shelfGroups summary:hover {
+    background: #32333a;
+  }
+  #shelfGroups details > div {
+    background: #2d2e35;
+    padding: 8px;
+    border-radius: 10px;
+  }
+  #shelfGroups .btn {
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    text-align: left;
+  }
+  #shelfGroups #statsBar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  #toolShelf footer {
+    padding-top: 12px;
+    margin-top: auto;
+    border-top: 1px solid #ffffff15;
+  }
+  body .workspace-container {
+    padding: clamp(16px, 3.4vw, 46px);
+    align-items: flex-start;
+    gap: 12px;
+  }
+  body .planner-sheet-wrapper {
+    max-width: 1150px;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  body .planner-sheet {
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: clamp(15px, 2.6vw, 38px);
+    box-shadow: 0 10px 36px #14131a08;
+  }
+  body .sheet-header {
+    border: 0;
+    align-items: center;
+    margin: 0;
+    padding: 0 0 20px;
+  }
+  body .sheet-main-title {
+    font-family: var(--face);
+    font-size: clamp(26px, 4vw, 57px) !important;
+    font-weight: 740;
+    line-height: 1.06;
+    letter-spacing: -0.055em;
+  }
+  body .sheet-week-field {
+    background: transparent;
+    padding: 0;
+    grid-template-columns: auto minmax(70px, 1fr);
+    gap: 3px 6px;
+    max-width: 260px;
+  }
+  .sheet-week-field .week-label {
+    font: 600 0.8rem var(--face);
+    letter-spacing: 0;
+  }
+  body .sheet-week-field #weekInput {
+    width: 100%;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 5px;
+    color: var(--muted);
+    font-size: 0.83rem;
+  }
+  body .week-picker select {
+    width: 100%;
+    font-size: 0.86rem;
+  }
+  .list-command {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0 16px;
+    border-top: 1px solid var(--line);
+  }
+  .progress-caption {
+    display: grid;
+    gap: 5px;
+    min-width: 90px;
+    margin-right: auto;
+    color: var(--muted);
+    font-size: 0.79rem;
+  }
+  .progress-caption progress {
+    width: 98px;
+    height: 4px;
+    border: 0;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .view-switch {
+    display: flex;
+    background: var(--soft);
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+  }
+  .view-switch button,
+  .messenger-tabs button {
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    font: 600 0.83rem var(--face);
+    color: var(--muted);
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  .view-switch button[aria-pressed='true'] {
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 1px 3px #0002;
+  }
+  .view-switch button:disabled {
+    cursor: default;
+  }
+  #shareListTop {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  body .todo-grid {
+    --grid-border-inner: var(--line);
+    --grid-border-outer: var(--line);
+  }
+  body .todo-grid .task-column-header {
+    font: 650 0.88rem var(--face);
+    text-align: left;
+    padding-left: 12px;
+    letter-spacing: 0.01em;
+  }
+  body .todo-grid .day-header {
+    font: 650 0.91rem var(--face);
+  }
+  body .todo-grid .day-date-input {
+    height: 100%;
+    width: 100%;
+    text-align: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 0.76rem;
+  }
+  body .todo-grid input.task-input {
+    padding: 0 6px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--face);
+  }
+  body .task-row .task-checkbox-btn {
+    border-radius: 5px;
+    border: 1.5px solid var(--muted);
+  }
+  body.task-only .todo-grid .task-row {
+    border-color: var(--line);
+    border-radius: 12px;
+    margin: 6px 0;
+  }
+  .sheet-row-controls .row-count-info {
+    color: var(--muted);
+  }
+  body .planner-dialog,
+  body #accountDialog,
+  body #preferencesDialog {
+    border-radius: 24px;
+    border: 1px solid var(--line);
+    box-shadow: 0 16px 80px #0003;
+  }
+  .profile-heading,
+  .profile-actions,
+  .messenger-head,
+  .recipient-row,
+  .conversation-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  #accountDialog .profile-heading {
+    justify-content: space-between;
+  }
+  #accountDialog h2,
+  #socialDialog h2 {
+    font: 740 1.7rem var(--face);
+    letter-spacing: -0.045em;
+    margin: 0;
+  }
+  .icon-close,
+  .messenger-head button,
+  .conversation-title button {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    background: var(--soft);
+    color: var(--ink);
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1.2rem;
+  }
+  #accountDialog {
+    width: min(540px, 96vw);
+    padding: 24px;
+  }
+  #accountDialog #profileOverview .profile-card {
+    border: 0;
+    border-radius: 16px;
+    padding: 18px;
+    background: var(--wash);
+    margin: 16px 0;
+  }
+  .profile-card .card-top {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .card-top h3 {
+    font-size: 1.4rem;
+    letter-spacing: -0.035em;
+  }
+  .profile-network {
+    margin: 22px 0;
+  }
+  .profile-network h3,
+  .social-group h3 {
+    font: 650 1.03rem var(--face);
+    letter-spacing: -0.015em;
+  }
+  #accessSection {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  #accessSection summary {
+    font-weight: 600;
+  }
+  body #socialDialog[open] {
+    position: fixed;
+    inset: 0 0 0 auto;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: var(--panel);
+    height: 100dvh;
+    max-height: none;
+    max-width: 100vw;
+    margin: 0;
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    padding: 0;
+    background: var(--card);
+    color: var(--ink);
+    z-index: 410;
+    overflow: hidden;
+    box-shadow: -10px 0 36px #13131c13;
+    animation: chat-arrive 0.22s ease-out;
+  }
+  .messenger-head {
+    padding: 20px 18px 14px;
+  }
+  .messenger-head h2 {
+    margin-right: auto !important;
+  }
+  .messenger-glyph {
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--on);
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    font-size: 23px;
+  }
+  .messenger-tabs {
+    display: flex;
+    padding: 0 14px 12px;
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .messenger-tabs button[aria-pressed='true'] {
+    background: var(--soft);
+    color: var(--ink);
+  }
+  #socialStatus:not(:empty) {
+    margin: 10px 18px;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--wash);
+  }
+  #socialContent {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 12px 16px 22px;
+  }
+  #socialContent .social-group {
+    border: 0;
+    padding: 0;
+    margin: 0 0 18px;
+  }
+  .social-group h3 {
+    margin: 6px 0 10px;
+  }
+  #socialContent #messageSearch {
+    width: 100%;
+    border-radius: 14px;
+    min-height: 40px;
+    margin-bottom: 12px;
+  }
+  .contact-row,
+  .recipient-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 5px;
+    background: transparent;
+    color: var(--ink);
+    border: 0;
+    text-align: left;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  .contact-row:hover,
+  .recipient-row:hover {
+    background: var(--wash);
+  }
+  .contact-avatar {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 43px;
+    height: 43px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--accent) 12%, var(--card));
+    color: var(--ink);
+    font: 700 1rem var(--face);
+    overflow: hidden;
+  }
+  .contact-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .contact-copy {
+    min-width: 0;
+    flex: 1;
+    display: grid;
+    gap: 3px;
+  }
+  .contact-copy strong,
+  .contact-copy small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .contact-copy small,
+  .contact-meta,
+  .empty-inbox {
+    color: var(--muted);
+  }
+  .unread .contact-meta::after {
+    content: '';
+    display: inline-block;
+    margin-left: 3px;
+    width: 7px;
+    height: 7px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+  .recipient-row input {
+    margin-left: auto;
+  }
+  .recipient-list {
+    margin: 8px 0;
+  }
+  #socialDialog.in-thread .messenger-tabs {
+    display: none;
+  }
+  #socialDialog.in-thread .messenger-head {
+    border-bottom: 1px solid var(--line);
+  }
+  #socialDialog.in-thread #socialContent {
+    padding: 0;
+    overflow: hidden;
+  }
+  #socialContent .conversation {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    margin: 0;
+  }
+  .conversation-title {
+    padding: 10px 15px;
+    border-bottom: 1px solid var(--line);
+    margin: 0 !important;
+  }
+  .conversation-title .contact-avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .conversation > .btn {
+    align-self: center;
+    margin: 5px;
+    padding: 3px 10px;
+    font-size: 0.74rem;
+    min-height: 26px;
+  }
+  #thread {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    padding: 12px 16px;
+    overflow: auto;
+    gap: 8px;
+    scrollbar-width: thin;
+  }
+  #thread .chat-message {
+    align-self: flex-start;
+    max-width: 85%;
+    background: var(--soft);
+    border: 0;
+    border-radius: 17px 17px 17px 4px;
+    margin: 0;
+    padding: 10px 13px;
+    min-width: 95px;
+  }
+  #thread .chat-message.outgoing {
+    align-self: flex-end;
+    background: var(--accent);
+    color: var(--on);
+    border-radius: 17px 17px 4px 17px;
+  }
+  .chat-message p {
+    margin: 5px 0;
+    font-size: 0.98rem;
+    line-height: 1.4;
+  }
+  .message-byline {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    font-size: 0.72rem;
+    opacity: 0.83;
+  }
+  .message-byline .contact-avatar {
+    width: 20px;
+    height: 20px;
+    font-size: 0.63rem;
+  }
+  .message-byline time {
+    margin-left: auto;
+  }
+  .chat-message.outgoing small {
+    color: inherit;
+    opacity: 0.78;
+  }
+  .bubble-actions {
+    display: inline-block;
+  }
+  .bubble-actions summary {
+    cursor: pointer;
+    list-style: none;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .bubble-actions .social-line {
+    gap: 2px;
+  }
+  .bubble-actions .btn,
+  .reaction-chip {
+    font-size: 0.8rem;
+    padding: 3px 6px;
+    min-height: 25px;
+  }
+  .reaction-chip {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    color: var(--ink);
+    background: var(--card);
+    cursor: pointer;
+    margin: 2px;
+  }
+  #typingNote {
+    padding: 0 17px;
+    color: var(--muted);
+  }
+  #socialContent .messenger-compose {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 7px;
+    padding: 12px;
+    border-top: 1px solid var(--line);
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .messenger-compose #messageText {
+    resize: vertical;
+    border-radius: 18px;
+    min-height: 40px;
+    max-height: 120px;
+    padding: 9px 13px;
+  }
+  .messenger-compose input {
+    grid-column: 1/-1;
+  }
+  .messenger-compose button[type='submit'] {
+    background: var(--accent);
+    color: var(--on);
+    border: 0;
+    border-radius: 18px;
+    padding-inline: 16px;
+  }
+  .gif-toggle {
+    background: var(--wash);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font: 650 0.79rem var(--face);
+    padding: 9px 6px;
+  }
+  @keyframes chat-arrive {
+    from {
+      opacity: 0.4;
+      transform: translateX(30px);
+    }
+  }
+}
+@media screen and (min-width: 901px) {
+  .shelf-open:not(.top-menu-collapsed)
+    > :is(#appToolbar, .workspace-container) {
+    margin-left: var(--rail);
+  }
+  .shelf-open .toolbar-top .app-title {
+    display: none;
+  }
+  .shelf-open .toolbar-top .brand-icon {
+    display: none;
+  }
+  .shelf-open #appToolbar .toolbar-top .brand-group {
+    margin: 0 auto 0 0;
+    flex: 1;
+  }
+  #appToolbar .toolbar-top .brand-group .save-indicator {
+    font: 550 0.82rem var(--face);
+    color: var(--muted);
+  }
+}
+@media screen and (min-width: 1350px) {
+  body.messenger-open > :is(#appToolbar, .workspace-container) {
+    margin-right: var(--panel);
+  }
+}
+@media screen and (max-width: 900px) {
+  body #toolShelf:not([hidden]) {
+    width: min(290px, 85vw);
+    box-shadow: 0 0 0 100vmax #0004;
+  }
+  body .workspace-container {
+    padding: 12px 5px 32px;
+  }
+  body .toolbar-top {
+    min-height: 55px;
+    gap: 4px;
+    padding: 7px 10px;
+  }
+  .toolbar-top .brand-group {
+    flex: 1 1 auto !important;
+  }
+  .toolbar-top .brand-icon {
+    display: none;
+  }
+  body .toolbar-top > :is(#accountBtn, #communityBtn, #preferencesBtn) {
+    font-size: 0;
+    gap: 0;
+    min-width: 34px;
+    border: 1px solid var(--line);
+    padding: 6px;
+  }
+  body .sheet-header {
+    align-items: stretch;
+  }
+  .sheet-week-field {
+    max-width: 100%;
+  }
+  body .list-command {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .list-command .btn,
+  .view-switch button {
+    font-size: 0.76rem;
+    padding: 6px 8px;
+  }
+}
+@media screen and (max-width: 560px) {
+  body #socialDialog[open] {
+    width: 100vw;
+  }
+  body #accountDialog {
+    padding: 17px;
+  }
+  .sheet-main-title {
+    word-break: break-word;
+  }
+}
+
+/* A separate paper sheet keeps display themes and open tools out of the print job. */
+@media print {
+  html,
+  body,
+  #printAllListsContainer {
+    color-scheme: only light !important;
+    background: white !important;
+    color: #171717 !important;
+    overflow: visible !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body > :not(#printAllListsContainer),
+  dialog::backdrop {
+    display: none !important;
+  }
+  body > #printAllListsContainer {
+    display: block !important;
+  }
+  #printAllListsContainer {
+    --paper-bg: #fff;
+    --ink-black: #171717;
+    --grid-border-inner: #999;
+    --grid-border-outer: #333;
+  }
+  #printAllListsContainer .planner-sheet {
+    display: block;
+    background: white !important;
+    color: #171717;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    break-inside: auto !important;
+  }
+  #printAllListsContainer .planner-sheet + .planner-sheet {
+    break-before: page;
+  }
+  #printAllListsContainer .task-row {
+    break-inside: avoid;
+  }
+  #printAllListsContainer .day-date-input,
+  #printAllListsContainer .task-input {
+    display: block;
+  }
+  #printAllListsContainer .day-date-input {
+    text-align: center;
+  }
+  #printAllListsContainer .task-checkbox-btn {
+    flex: none;
+  }
+  #printAllListsContainer .sheet-header {
+    display: flex;
+    flex-direction: row;
+  }
+  #printAllListsContainer .table-container {
+    overflow: visible;
+  }
+}
+@media screen {
+  #socialContent .habit-board {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: center;
+  }
+  .habit-board > :not(h3, .btn) {
+    grid-column: 1/-1;
+  }
+  .habit-board > h3 {
+    margin: 0;
+  }
+  .habit-section {
+    color: var(--muted);
+    font: 650 0.76rem var(--face);
+    margin: 12px 0 0;
+  }
+  .habit-card {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+  }
+  .habit-card header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .habit-card header small {
+    color: var(--muted);
+    font: 600 0.75rem var(--face);
+  }
+  .habit-card header h4 {
+    color: var(--ink);
+    font: 680 1.16rem/1.25 var(--face);
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+  }
+  .habit-card .habit-partner,
+  .habit-help {
+    font: 0.83rem/1.45 var(--face);
+    color: var(--muted);
+    margin: 8px 0 12px;
+  }
+  .habit-week {
+    border-collapse: separate;
+    border-spacing: 2px;
+    table-layout: fixed;
+    width: 100%;
+    margin: 12px 0;
+  }
+  .habit-week caption {
+    text-align: left;
+    color: var(--ink);
+    font: 620 0.78rem var(--face);
+    margin: 0 0 6px;
+  }
+  .habit-week th {
+    color: var(--muted);
+    font: 550 0.72rem var(--face);
+    text-align: center;
+  }
+  .habit-week th:first-child {
+    width: 20%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .habit-week th.today {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .habit-week td {
+    text-align: center;
+  }
+  .habit-week td span {
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+    background: var(--wash);
+    height: 27px;
+    color: var(--muted);
+    font: 600 0.78rem var(--face);
+  }
+  .habit-week td span.done,
+  .habit-card .btn-primary,
+  .habit-board > .btn-primary,
+  #habitEditor .btn-primary {
+    background: var(--accent);
+    color: var(--on);
+  }
+  .habit-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .habit-manage {
+    margin-top: 10px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  .habit-manage summary {
+    cursor: pointer;
+    color: var(--muted);
+    font: 560 0.78rem var(--face);
+    padding: 5px 0;
+  }
+  .habit-manage .btn {
+    margin: 6px 4px 0 0;
+  }
+  .habit-field {
+    display: grid;
+    gap: 5px;
+    font: 600 0.82rem var(--face);
+    color: var(--ink);
+    margin: 6px 0;
+  }
+  .habit-field input,
+  .habit-field select {
+    width: 100%;
+  }
+  .habit-field[hidden],
+  .habit-confirm[hidden] {
+    display: none;
+  }
+  #habitEditor {
+    display: grid;
+    gap: 8px;
+  }
+  #habitEditor .habit-help {
+    margin: 0;
+  }
+  body:has(#socialDialog[open][data-page='habits']:not(.in-thread))
+    #shelfNav
+    #navHabits {
+    background: #47464d;
+  }
+}
+@media screen {
+  #activePlannerSheet .sheet-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 18px;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--line);
+    font-family: var(--face);
+  }
+  #activePlannerSheet .keys-label {
+    padding: 0;
+    color: var(--muted);
+    font: 600 0.78rem var(--face);
+    letter-spacing: 0;
+  }
+  #activePlannerSheet .keys-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  #activePlannerSheet .key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font: 500 0.8rem var(--face);
+    color: var(--muted);
+    background: transparent;
+    letter-spacing: 0;
+  }
+  #activePlannerSheet .key-item:hover {
+    background: var(--wash);
+    color: var(--ink);
+  }
+  #activePlannerSheet .key-item.active-key {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  #activePlannerSheet .key-symbol {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    background: var(--soft);
+    color: var(--ink);
+    line-height: 1;
+  }
+  #toolsClose {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    font: 500 20px/1 system-ui;
+  }
+}
+@media screen and (min-width: 701px) {
+  body.task-only .todo-grid .task-row .day-cell:not(.day-col-blackout) {
+    border-left: 1px solid var(--line);
+  }
+  body.task-only .todo-grid .grid-header-row-1 {
+    align-items: stretch;
+  }
+  body.task-only .todo-grid .grid-header-row-1 th {
+    display: grid;
+    align-items: center;
+    min-height: 26px;
+  }
+}
+
+@media screen {
+  body.messenger-open #shelfNav #navPlanner {
+    background: transparent;
+  }
+  body:has(#socialDialog[open][data-page='habits']:not(.in-thread))
+    #shelfNav
+    #navMessages {
+    background: transparent;
+  }
+  #listProgress {
+    accent-color: var(--accent);
+  }
+  #listProgress::-webkit-progress-bar {
+    background: var(--line);
+  }
+  #listProgress::-webkit-progress-value {
+    background: var(--accent);
+  }
+  #socialStatus,
+  #profileStatus,
+  #profileFeedback {
+    overflow-wrap: anywhere;
+  }
+  .profile-actions {
+    flex-wrap: wrap;
+  }
+}

@@ -1,6 +1,6 @@
 # domino
 
-Plan a week on a printable sheet. Create lists, mark individual days, group subtasks, and track notes, habits, and deferred tasks. On phones the sheet becomes a stack of task cards. Open the floating **Planner Tools** menu for filters, backups, and printing. The date picker is in the sheet header.
+Plan a week on a printable sheet. Create lists, mark individual days, group subtasks, and track notes, habits, and deferred tasks. On phones the sheet becomes a stack of task cards. Open the collapsible **Planner tools** sidebar for filters, backups, and printing. The date picker is in the sheet header.
 
 Lists save in the current browser. To move an existing planner to another device or URL, export a JSON backup from the old planner and import it in the new one. After the first online visit finishes caching, the published planner can reopen offline.
 
@@ -14,7 +14,7 @@ Run `python3 -m http.server 3000` in this directory and open http://localhost:30
 
 ## Account sync
 
-The **Account** button creates a private account from the current device’s planner. Save its 64-character key in a password manager, then sign in on the other device using that key. It is the account credential and has no email recovery. Signing into an existing account opens its planner and preserves the signed-out planner separately. Sign out on shared devices.
+Under **Profile → Sign-in & sync → Use an account key**, **Create account** creates a private account from the current device’s planner. Save its 64-character key in a password manager, then sign in on the other device using that key. It is the account credential and has no email recovery. Signing into an existing account opens its planner and preserves the signed-out planner separately. Sign out on shared devices.
 
 The service synchronizes the complete saved planner, including lists, rows, week settings, notes, day marks and history. Undo stacks, open dialogs and temporary filters belong to each session. Online edits upload after a short pause. Open devices check for updates every 12 seconds and when returning to the tab. Offline edits queue locally. Competing versions prompt you to choose one and download the other as an importable backup. Each snapshot can contain up to approximately 1.5 MB of JSON.
 
@@ -37,7 +37,7 @@ Deploy the current `sync-service` worker to the same Cloudflare account, worker 
 
 ## Workspace preferences
 
-The guided tour highlights the live sheet, day marks and task actions. Choose a planning style to set desktop spacing and row shortcuts. Preferences can replay the tour or change spacing, and the stars in Actions customize shortcuts. Export and sync include tour status, spacing and shortcuts.
+The guided tour highlights the live sheet, day marks and task actions. Choose a planning style to set desktop spacing and row shortcuts. Settings can replay the tour or change spacing, and the stars in Actions customize shortcuts. Export and sync include tour status, spacing and shortcuts.
 
 Use **Settings → Planner → Show task rows only** for a list that grows as you add tasks. The setting travels with your backup and account. Switch it off to return to the full sheet. Choose a week in the sheet header, or use **Specific week** to pick a calendar start date. Planner Tools groups list management, marks and filters, history and backups, and sheet commands. The optional tour demonstrates these controls and provides a temporary practice task.
 
@@ -56,9 +56,25 @@ npx wrangler@4 login
 npx wrangler@4 deploy --var ALLOWED_ORIGIN:https://masonk2026.github.io
 ```
 
-Signed-in users publish a profile link from **Settings → Profile**. Opening the link allows another signed-in user to send a friend request. Accept it in **People & chat**. Under **Shared lists**, invite a friend to the current list. They can accept from the list panel or the invitation in their DM. Shared edits and presence use a WebSocket backed by membership checks and short-lived connection tickets. List edits use revision checks and a three-way merge. Independent fields merge, and the most recently accepted edit takes priority for simultaneous edits to the same field. Public profile links expose the published card only. Account keys are private credentials.
+Signed-in users publish a profile link from **Settings → Profile**. Opening the link allows another signed-in user to send a friend request. Accept it in **Messages → Friends**. Use **Share list** above the planner to invite a friend. They can accept from the list panel or the invitation in their DM. Shared edits and presence use a WebSocket backed by membership checks and short-lived connection tickets. List edits use revision checks and a three-way merge. Independent fields merge, and the most recently accepted edit takes priority for simultaneous edits to the same field. Public profile links expose the published card only. Account keys are private credentials.
 
-List chat and DMs support replies, HTTPS GIF links, emoji reactions, typing indicators and read receipts. Shared habits support both users checking in or daily/weekly UTC summaries delivered to the friend's DM via Durable Object alarms. Use the check-in control in **Shared habits** or mark the linked habit complete on the planner. Settings, tour status and the personal profile travel in planner backups. Conversations and membership live on the Worker.
+Open **Profile** for your card, friends and conversations. Select a friend to open a DM in the right-hand messenger. **New chat** starts a DM with one friend or a named group with two or more friends. List, group and direct conversations support replies, HTTPS GIF links, emoji reactions, typing indicators and read receipts.
+
+The owner chooses **Sheet** or **Task list** and the row spacing for each shared list. Collaborators can add, complete and remove tasks in either view. The task list grows and shrinks on each connected device as edits arrive.
+
+### Shared habits
+
+Open **Shared habits → New habit** in the sidebar, or **Messages → Habits** on a phone. Name a new habit or link a habit row from your current planner, choose a friend and send the invitation. Your friend can accept or decline from the same panel. Existing shared habits keep their check-ins.
+
+- **Practice together** gives each person a separate row in the seven-day history. Check in or undo today's check-in from the card. Completing a linked planner habit also checks you in.
+- **Send progress reports** keeps individual check-ins with the owner and sends daily or weekly totals to the partner in a DM. Reports cover completed UTC calendar days. The owner can change the frequency under **Manage habit**.
+- Either participant can end an active shared habit. The original planner task stays on the sheet.
+
+The updated Worker advertises `habitsVersion: 2`, `groups: true` and `ownerViews: true` at `/capabilities`. Pages and the Worker deploy separately. Settings, tour status and personal profiles travel in planner backups. The Worker stores conversations, shared habits and membership.
+
+### Printing
+
+Open **Planner tools → Sheet → Print** to print the active list or every list. Domino uses a light paper layout in every theme, expands subtasks, respects task-only view and starts each list on a fresh page. Browser printing uses the same paper layout.
 
 ### Optional phone sign-in
 

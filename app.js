@@ -1736,7 +1736,8 @@
   function renderAll() {
     document.getElementById('specificWeek').hidden = true;
     document.getElementById('weekMode').value = '';
-    document.body.dataset.spacing = state.plannerStyle || "comfortable";
+    document.body.dataset.spacing = viewFor().spacing;
+    reflectView();
     applyTopMenuCollapseState();
     renderListTabs();
     renderSheetHeaderAndMeta();
@@ -2086,7 +2087,7 @@
       textEditPreSnapshot = null;
       textEditCommitted = false;
       tr.classList.remove('suppress-row-overlay','editing-completed');
-      if (state.taskOnly && !hasTaskContent(row)) {
+      if (viewFor().taskOnly && !hasTaskContent(row)) {
         draftId = '';
         updateTaskVisibility();
       }
@@ -2156,7 +2157,7 @@
         while (nextTr && !nextTr.offsetHeight) {
           nextTr = nextTr.nextElementSibling;
         }
-        if (!nextTr && state.taskOnly && hasTaskContent(row)) { openTaskDraft(); return; }
+        if (!nextTr && viewFor().taskOnly && hasTaskContent(row)) { openTaskDraft(); return; }
         if (nextTr) {
           const nextInp = nextTr.querySelector('.task-input');
           if (nextInp) nextInp.focus();
@@ -2544,6 +2545,37 @@
     return tr;
   }
 
+  function viewFor(list = getActiveList()) {
+    if (list?.sharedRoom) return list.roomView || {taskOnly:false,spacing:'comfortable'};
+    return {taskOnly:!!state.taskOnly,spacing:state.plannerStyle || 'comfortable'};
+  }
+  function canSetView(list = getActiveList()) {
+    return !list?.sharedRoom || window.dominoSocial?.owns(list.sharedRoom) === true;
+  }
+  function setView(changes) {
+    const list = getActiveList();
+    if (!canSetView(list)) return;
+    if (list.sharedRoom) list.roomView = {...viewFor(list), ...changes};
+    else {
+      if ('taskOnly' in changes) state.taskOnly=changes.taskOnly;
+      if ('spacing' in changes) state.plannerStyle=changes.spacing;
+    }
+    draftId = '';
+    saveState();
+    renderAll();
+  }
+  function reflectView() {
+    const view=viewFor(), canEdit=canSetView();
+    document.getElementById('taskOnly').checked=view.taskOnly;
+    document.getElementById('spacing').value=view.spacing;
+    document.getElementById('taskOnly').disabled=document.getElementById('spacing').disabled=!canEdit;
+    document.getElementById('viewOwnerNote').hidden=canEdit;
+    for(const b of document.querySelectorAll('[data-list-view]')){
+      b.disabled=!canEdit;
+      b.title=canEdit?'Choose list layout':'The owner controls this shared layout';
+      b.setAttribute('aria-pressed',String((b.dataset.listView==='tasks')===view.taskOnly));
+    }
+  }
   let draftId = '';
   const hasTaskContent = row => isRowOccupied(row) || Boolean(row.highlight || row.deferredNote || row.completedText);
   function updateTaskVisibility() {
@@ -2554,16 +2586,17 @@
     const models = new Map(list.rows.map(row => [row.id,row]));
     for (const tr of document.querySelectorAll('#todoTableBody .task-row')) {
       const row = models.get(tr.dataset.rowId);
-      tr.classList.toggle('spare-row', !!state.taskOnly && row && !hasTaskContent(row) && row.id !== visibleDraft);
+      tr.classList.toggle('spare-row', viewFor(list).taskOnly && row && !hasTaskContent(row) && row.id !== visibleDraft);
     }
-    document.body.classList.toggle('task-only', !!state.taskOnly);
-    document.getElementById('addRowBtn').textContent = state.taskOnly ? '+ Add task' : '+ Add 1 Line';
+    document.body.classList.toggle('task-only', viewFor(list).taskOnly);
+    document.getElementById('addRowBtn').textContent = viewFor(list).taskOnly ? '+ Add task' : '+ Add 1 Line';
   }
   function openTaskDraft() {
     const list = getActiveList();
     const last = list.rows.reduce((idx,row,i) => hasTaskContent(row) ? i : idx,-1);
     ensureEnoughRows(list);
-    const row = list.rows[last + 1];
+    const row = list.sharedRoom ? createBlankRow() : list.rows[last + 1];
+    if (list.sharedRoom) list.rows.splice(last + 1, 0, row);
     draftId = row.id;
     activeFilter = 'all';
     document.getElementById('filterSelect').value = 'all';
@@ -2623,6 +2656,9 @@
     const yellowCount = list.rows.filter((r) => r.highlight === 'yellow').length;
     const orangeCount = list.rows.filter((r) => r.highlight === 'orange').length;
 
+    const total=activeTasks+completedTasks;
+    document.getElementById('listProgressText').textContent=completedTasks+' of '+total+' complete';
+    const progress=document.getElementById('listProgress');progress.max=total||1;progress.value=completedTasks;
     const statsBar = document.getElementById('statsBar');
     if (statsBar) {
       statsBar.innerHTML = `
@@ -2820,8 +2856,9 @@
   }
 
   function buildPrintableSheetHTML(list) {
-    normalizeListSchema(list);
-    const vars = computePrintVariablesForRowCount(list.rows.length, list.name);
+    const populated = viewFor(list).taskOnly ? list.rows.filter(hasTaskContent) : list.rows;
+    const rows = populated.length ? populated : list.rows.slice(0, 1);
+    const vars = computePrintVariablesForRowCount(rows.length, list.name);
     const basePrintFontPx = parseFloat(vars['--print-cell-font-size']) || 14.5;
     const inlineVars = Object.entries(vars)
       .map(([k, v]) => `${k}:${v}`)
@@ -2843,12 +2880,12 @@
         const isBlack = Boolean(list.checkedDays && list.checkedDays[i]);
         return `<th class="day-subcell ${
           isBlack ? 'day-col-blackout' : ''
-        }"><input type="text" class="day-date-input" value="${escapeHtml(val)}" readonly /></th>`;
+        }"><span class="day-date-input">${escapeHtml(val)}</span></th>`;
       })
       .join('');
 
     // Note: In print view, ALL subtasks are rendered expanded (never .subtask-collapsed-hidden)!
-    const rowsHtml = list.rows
+    const rowsHtml = rows
       .map((row) => {
         const hlClass = row.highlight ? `highlight-${escapeHtml(row.highlight)}` : '';
         const compClass = row.completed ? 'row-completed' : '';
@@ -2892,13 +2929,11 @@
             <td class="task-cell">
               <div class="task-cell-inner">
                 ${subMarkerHtml}
-                <button type="button" class="task-checkbox-btn ${
+                <span class="task-checkbox-btn ${
                   row.completed ? 'checked' : ''
-                }">${row.completed ? '✓' : ''}</button>
+                }">${row.completed ? '✓' : ''}</span>
                 <div class="task-line-area">
-                  <input type="text" class="task-input" value="${escapeHtml(
-                    txt
-                  )}" ${inlineInputFontStyle} readonly />
+                  <span class="task-input" ${inlineInputFontStyle}>${escapeHtml(txt)}</span>
                   <div class="task-badges">${notesBadgeHtml}${habitBadgeHtml}${pinBadgeHtml}${defBadgeHtml}</div>
                   <div class="task-blackout-bar"></div>
                 </div>
@@ -2919,9 +2954,7 @@
           </div>
           <div class="sheet-week-field">
             <span class="week-label">WEEK:</span>
-            <input type="text" class="week-input" value="${escapeHtml(
-              list.weekLabel || ''
-            )}" readonly />
+            <span class="week-input">${escapeHtml(list.weekLabel || '')}</span>
           </div>
         </div>
         <div class="table-container">
@@ -2954,39 +2987,23 @@
     `;
   }
 
+  let printScope = 'current';
+
+  function preparePrint() {
+    const lists = printScope === 'all' ? state.lists : [getActiveList()];
+    document.getElementById('printAllListsContainer').innerHTML = lists.map(buildPrintableSheetHTML).join('');
+  }
+
+  function clearPrint() {
+    printScope = 'current';
+    document.getElementById('printAllListsContainer').replaceChildren();
+  }
+
   function executePrint() {
-    const scopeRadio = document.querySelector('input[name="printScope"]:checked');
-    const scope = scopeRadio ? scopeRadio.value : 'current';
-    const allContainer = document.getElementById('printAllListsContainer');
-
+    printScope = document.querySelector('input[name="printScope"]:checked')?.value || 'current';
     closeModal('printModalBackdrop');
-
-    const prevFilter = activeFilter;
-    if (activeFilter !== 'all') {
-      activeFilter = 'all';
-      renderTableRows();
-    }
-    applySinglePagePrintMetricsToActiveSheet();
-    fitAllTaskInputFontSizes();
-
-    if (scope === 'all') {
-      allContainer.innerHTML = state.lists.map((l) => buildPrintableSheetHTML(l)).join('');
-      document.body.classList.add('printing-all-lists');
-    } else {
-      document.body.classList.remove('printing-all-lists');
-      allContainer.innerHTML = '';
-    }
-
+    preparePrint();
     window.print();
-
-    setTimeout(() => {
-      document.body.classList.remove('printing-all-lists');
-      allContainer.innerHTML = '';
-      if (prevFilter !== 'all') {
-        activeFilter = prevFilter;
-        renderTableRows();
-      }
-    }, 500);
   }
 
   // =========================================================================
@@ -3141,10 +3158,8 @@
       }
     });
 
-    window.addEventListener('beforeprint', () => {
-      applySinglePagePrintMetricsToActiveSheet();
-      fitAllTaskInputFontSizes();
-    });
+    window.addEventListener('beforeprint', preparePrint);
+    window.addEventListener('afterprint', clearPrint);
 
     window.addEventListener('resize', () => {
       fitSheetTitleFontSize();
@@ -3328,20 +3343,31 @@
       const items = document.createElement('div');
       for (const key of controls) items.append(key.startsWith('.') ? document.querySelector(key) : document.getElementById(key));
       section.append(heading, items);
-      shelf.append(section);
+      document.getElementById('shelfGroups').append(section);
     }
     const mobileTools = document.getElementById('mobileTools');
     mobileTools.addEventListener('click', () => {
       const open = document.getElementById('appToolbar').classList.toggle('tools-open');
       mobileTools.setAttribute('aria-expanded', String(open));
       shelf.hidden = !open;
+      document.body.classList.toggle('shelf-open',open);
     });
 
+    document.getElementById('shelfTabs').append(document.getElementById('listsTabContainer'));
+    for (const [source,target] of Object.entries({shelfNew:'newListBtn',navMessages:'communityBtn',navProfile:'accountBtn',shelfSettings:'preferencesBtn'})) {
+      document.getElementById(source).onclick = () => document.getElementById(target).click();
+    }
+    document.getElementById('navPlanner').onclick = () => {
+      document.getElementById('socialDialog').close();
+      if(matchMedia('(max-width:900px)').matches) mobileTools.click();
+      document.getElementById('sheetMainTitle').focus();
+    };
+    if(matchMedia('(min-width:901px)').matches)mobileTools.click();
     // Manual Row Management Buttons
     document.getElementById('addRowBtn')?.addEventListener('click', () => {
       const list = getActiveList();
       if (!list) return;
-      if (state.taskOnly) { openTaskDraft(); return; }
+      if (viewFor().taskOnly) { openTaskDraft(); return; }
       pushUndoSnapshot('Add blank row');
       list.rows.push(createBlankRow());
       saveState();
@@ -3629,21 +3655,11 @@
   window.addEventListener('scroll',positionGuide,{passive:true});
   document.getElementById('preferencesBtn').onclick = () => {
     closeGuide();
-    document.getElementById('spacing').value = state.plannerStyle || 'comfortable';
-    document.getElementById('taskOnly').checked = !!state.taskOnly;
+    reflectView();
     prefs.showModal();
   };
-  document.getElementById('taskOnly').onchange = event => {
-    state.taskOnly = event.target.checked;
-    draftId = '';
-    saveState();
-    renderAll();
-  };
-  document.getElementById('spacing').onchange = event => {
-    state.plannerStyle = event.target.value;
-    document.body.dataset.spacing = state.plannerStyle;
-    saveState();
-  };
+  document.getElementById('taskOnly').onchange = event => setView({taskOnly:event.target.checked});
+  document.getElementById('spacing').onchange = event => setView({spacing:event.target.value});
   document.getElementById('closePrefs').onclick = () => prefs.close();
   document.getElementById('replayTour').onclick = () => {
     prefs.close();
@@ -3665,10 +3681,11 @@
     restoreGuide();
   });
   window.dominoPlanner = {
-    settings() { return state.domino ||= {}; }, save:saveState, list:getActiveList, lists:()=>state.lists,
+    view:viewFor, setView, reflectView, settings() { return state.domino ||= {}; }, save:saveState, list:getActiveList, lists:()=>state.lists,
     applyList(room, incoming, activate=false) {
       let list = state.lists.find(l=>l.sharedRoom===room);
       const focused=document.activeElement?.closest('.task-input');
+      const keepDraft=draftId;
       const rowId=focused?.closest('tr')?.dataset.rowId, pos=focused?.selectionStart;
       if (!list) { list=createNewListObject(incoming.name); state.lists.push(list); }
       const localId=list.id;
@@ -3676,6 +3693,8 @@
       Object.assign(list,structuredClone(incoming),{id:localId,sharedRoom:room});
       normalizeListSchema(list);
       if(activate)state.activeListId=localId;
+      if (focused) focused.blur();
+      draftId=keepDraft;
       saveState(); renderAll();
       if(rowId && !activate) {
         const field=document.querySelector(`tr[data-row-id="${CSS.escape(rowId)}"] .task-input`);

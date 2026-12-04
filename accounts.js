@@ -18,8 +18,7 @@
   function refreshPlanner() { window.dispatchEvent(new Event('planner-account-update')); }
   function status(message) {
     $('accountStatus').textContent = message;
-    $('accountBtn').textContent = account ? (account.dirty ? 'Account · pending' : 'Account · synced') : 'Account';
-    if (conflict) $('accountBtn').textContent = 'Resolve sync';
+    $('accountBtn').title = conflict ? 'Profile · Resolve sync conflict' : account ? 'Profile · Signed in' : 'Profile';
     $('passwordForm').hidden = !!account?.username || passwordSupport === false;
     $('passwordOptions').hidden = $('passwordForm').hidden;
     $('phoneForm').hidden = !!account;
@@ -83,7 +82,7 @@
       if (account?.key !== sent.key) return;
       if (error.status === 409) {
         conflict = true;
-        status('Open Account to resolve competing edits.');
+        status('Open Profile to resolve competing edits.');
       } else status(error.status ? error.message : 'Connection unavailable. Sync will retry automatically.');
     } finally { busy = false; }
   }
@@ -105,6 +104,7 @@
   }
 
   $('accountBtn').onclick = async () => {
+    $('accessSection').open=!account || !!conflict;
     $('accountDialog').showModal();
     if (!endpoint || passwordSupport === true) return;
     try {
